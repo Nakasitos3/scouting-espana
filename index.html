@@ -14,13 +14,34 @@
 <meta name="apple-mobile-web-app-title" content="Captación">
 <meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilo.css?v=3">
 </head><body>
+<div id="splash" aria-hidden="true"><div><i><img src="escudo.png" alt=""></i><p><span><b>Atlético de Madrid</b>Captación Nacional</span></p></div></div>
+<script>
+// Pantalla de carga: aparece el escudo, sale el nombre y se desvanece cuando la app está lista.
+window.splash=(()=>{
+  const el=document.getElementById('splash'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+  let run=0,ready=false;
+  const off=()=>{run++;el.className='off'};
+  async function play(){
+    const id=++run,t=Date.now();
+    el.className='off';void el.offsetWidth;el.className='';
+    await wait(500);if(id!==run)return;
+    el.className='name';await wait(1000);
+    while(id===run&&!ready&&Date.now()-t<8000)await wait(80);
+    if(id!==run)return;
+    el.className='name away';await wait(800);
+    if(id===run)off();
+  }
+  el.onclick=()=>{if(ready)off()};
+  play();
+  return {play,ready(){ready=true},get on(){return el.className!=='off'}};
+})();
+</script>
 <header class="row between">
 <div class="row"><img id="mark" src="escudo.png" width="38" height="48" alt="">
-<b>Atlético de Madrid<small>Captación Nacional</small></b></div>
+<b>Atlético de Madrid<small>Captación Nacional · Uso interno</small></b></div>
 <div id="identity"></div></header>
-<dialog id="intro"><img src="escudo.png" alt="Atlético de Madrid"><strong>Captación Nacional</strong></dialog>
 <main><div id="notice" role="status"></div>
 <div id="warnings"></div>
 <nav id="tabs"></nav>
@@ -32,4 +53,4 @@
 <button value="cancel" autofocus>Cancelar</button><button class="primary" value="yes" id="accept"></button>
 </form></dialog>
 <script src="partidos.js"></script>
-<script src="mapa.js"></script><script src="vista-mapa.js"></script><script src="config.js"></script><script type="module" src="datos.js"></script></body></html>
+<script src="mapa.js"></script><script src="vista-mapa.js?v=3"></script><script src="config.js"></script><script type="module" src="datos.js?v=3"></script></body></html>

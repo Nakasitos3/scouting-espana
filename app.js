@@ -85,13 +85,8 @@ const opening=()=>busy(start)?start:ordered.find(w=>w>start&&busy(w))||start;
 function enter(){
   resetFilters();
   start=opening(); // con parón (Navidad, Semana Santa) se abre en la siguiente semana con jornada
-  if(!reduced.matches){
-    const d=$('intro');
-    d.showModal();
-    const timer=setTimeout(()=>d.close(),2200);
-    d.onkeydown=d.onclick=e=>{e.preventDefault();d.close()};
-    d.onclose=()=>clearTimeout(timer);
-  }
+  splash.ready();
+  if(!splash.on)splash.play();
   watchWeek();
   if(location.hash)render();else go('inicio');
 }
@@ -642,8 +637,10 @@ function leave(message){
   api.logout().catch(()=>notice('No se pudo cerrar la sesión. Recarga la página.'));
 }
 function access(temporary){
+  splash.ready();
   const token=generation;
   $('view').innerHTML='<form id="access"><h1>'+(temporary?'Cambia tu contraseña':'Captación Nacional')+'</h1>'+
+    (temporary?'':'<p class="internal">Uso interno</p>')+
     (temporary?'':'<label>Correo<input type="email" autocomplete="username" required id="email"></label>')+
     '<label>'+(temporary?'Contraseña nueva · mínimo 10 caracteres':'Contraseña')+
     '<input type="password" id="password" required '+(temporary?'minlength="10" autocomplete="new-password"':'autocomplete="current-password"')+'></label>'+
