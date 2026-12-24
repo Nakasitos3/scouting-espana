@@ -643,7 +643,7 @@ function leave(message){
 }
 function access(temporary){
   const token=generation;
-  $('view').innerHTML='<form id="access"><h1>'+(temporary?'Cambia tu contraseña':'Scouting España')+'</h1>'+
+  $('view').innerHTML='<form id="access"><h1>'+(temporary?'Cambia tu contraseña':'Captación Nacional')+'</h1>'+
     (temporary?'':'<label>Correo<input type="email" autocomplete="username" required id="email"></label>')+
     '<label>'+(temporary?'Contraseña nueva · mínimo 10 caracteres':'Contraseña')+
     '<input type="password" id="password" required '+(temporary?'minlength="10" autocomplete="new-password"':'autocomplete="current-password"')+'></label>'+
