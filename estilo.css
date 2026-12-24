@@ -339,3 +339,38 @@ article [aria-pressed=true]{background:var(--blue)}
  #dayList{padding:20px}
  .leagueGames .areas{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
 }
+
+
+/* Categorías: un tono por edad y más intensidad cuanto más importante es la liga. El rojo queda para «con scouter». */
+.juv{--tone:#001a70}.cad{--tone:#6e4b12}.inf{--tone:#17564d}
+.t1{--fill:var(--tone);--ink:white}
+.t2{--fill:color-mix(in srgb,var(--tone) 80%,white);--ink:white}
+.t3{--fill:color-mix(in srgb,var(--tone) 38%,white);--ink:#111318}
+.t4{--fill:color-mix(in srgb,var(--tone) 24%,white);--ink:#111318}
+.t5{--fill:color-mix(in srgb,var(--tone) 14%,white);--ink:#111318}
+.t6{--fill:color-mix(in srgb,var(--tone) 7%,white);--ink:#111318}
+.league-chip,.league-chip:hover{background:var(--fill);color:var(--ink)}
+.league-chip b{color:inherit;opacity:.85}
+.league-chip.t1{font-weight:700}
+.league-chip:hover{box-shadow:0 0 0 2px var(--tone)}
+.league-chip.taken,.league-chip.taken:hover{background:var(--red);color:white;box-shadow:inset 6px 0 var(--tone)}
+.league-chip.taken{padding-left:13px}
+.ageName{display:none;color:var(--tone);font-size:11.5px;font-weight:700;margin:6px 0 3px}
+.legend .ramp{display:inline-flex;align-items:center;background:none;padding:0;margin-right:10px;color:var(--tone)}
+.legend .ramp i{width:13px;height:13px;background:var(--fill)}
+.legend .ramp i:first-child{border-radius:4px 0 0 4px}
+.legend .ramp i:nth-child(5){border-radius:0 4px 4px 0;margin-right:7px}
+.legend small{display:inline;font-size:13px}
+.ageHead{color:var(--tone);border-bottom:2px solid var(--tone);padding-bottom:6px;margin:24px 0 0!important;font:700 24px/1.1 "Barlow Condensed","Arial Narrow",Impact,sans-serif}
+.ageHead small{display:inline;font:500 13px Inter,Arial,sans-serif;margin-left:8px;letter-spacing:0}
+.ageHead+.leagueRow{border-top:0}
+.leagueRow .swatch{flex:none;width:14px;height:32px;border-radius:4px;background:var(--fill)}
+.leagueRow>span:nth-of-type(1){flex:1}
+.leagueRow.taken{box-shadow:none;padding-left:4px}
+.game{border-left:5px solid var(--fill)}
+.leagueGames .game,.leagueGames .game.free{border-left:5px solid var(--fill)}
+.badge{display:inline-block;background:var(--fill);color:var(--ink);border-radius:7px;padding:3px 9px;font-weight:600;font-size:13px;margin-right:4px}
+.league{white-space:normal}
+article{position:relative}
+@media(min-width:760px){.ageName{display:block}}
+@media(min-width:1100px){#list>.ageHead{margin-top:8px!important}}
