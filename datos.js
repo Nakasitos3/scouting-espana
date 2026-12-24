@@ -60,9 +60,12 @@ async function iniciar(){
       if(uid) filters.push(F.where('uid','==',uid));
       return listen(name,filters,fn,error);
     },
+    months:(from,to,fn,error)=>listen('asignaciones',[F.where('semana','>=',from),F.where('semana','<=',to)],fn,error),
+    own:(uid,fn,error)=>listen('asignaciones',[F.where('uid','==',uid)],fn,error),
     addPerson,
     edit:(id,data)=>F.updateDoc(staff(id),data),
-    assign:(id,data)=>F.setDoc(ref('asignaciones',id),data),
+    assign:(id,data)=>F.setDoc(ref('asignaciones',id),{...data,creado:F.serverTimestamp()}),
+    recent:(fn,error)=>listen('asignaciones',[F.orderBy('creado','desc'),F.limit(12)],fn,error),
     seen:(id,visto)=>F.updateDoc(ref('asignaciones',id),{visto}),
     note:(id,data)=>F.setDoc(ref('notas',id),{...data,fecha:F.serverTimestamp()}),
     remove(id,hasNote){
@@ -86,7 +89,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=5';
+  script.src='app.js?v=7';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }

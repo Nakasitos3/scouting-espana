@@ -197,3 +197,103 @@ article [aria-pressed=true]{background:var(--blue)}
 @media(prefers-reduced-motion:reduce){#splash *{animation:none!important;transition:none!important}#splash.away>div{filter:none;transform:none}}
 #access h1{margin-bottom:0}
 .internal{text-align:center;margin:0 0 14px;font-weight:600}
+
+
+/* Dirección: solo para el responsable */
+.live-state{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.live-state:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--red)}
+.live-state.off:before{background:#9a9da5}
+.figures{display:grid;grid-template-columns:repeat(4,1fr);border-block:var(--line);margin:10px 0 24px}
+.figures>div{padding:18px 16px 18px 0;color:#62656d;font-size:14px}
+.figures>div+div{border-left:var(--line);padding-left:18px}
+.figures strong{display:block;color:#111318;font:700 54px/1 "Barlow Condensed","Arial Narrow",Impact,sans-serif;font-variant-numeric:tabular-nums}
+.figures strong small{display:inline;font-size:26px;color:#62656d}
+.switch{display:inline-flex;background:var(--gray);border-radius:40px;padding:4px;margin-bottom:18px}
+.switch button{border:0;background:none;border-radius:40px;padding:0 18px;color:#111318}
+.switch button[aria-pressed=true]{background:white;color:var(--red);box-shadow:0 1px 5px #11131818}
+.line{border-top:var(--line);padding:18px 0}
+.line h3,.areas h3,.direction aside h3{margin:0 0 8px;line-height:1.2}
+.top{display:none}
+.line .none{display:none}
+.day{display:block;font-size:14px;margin:10px 0 6px}
+.day:first-letter,.top b:first-letter{text-transform:uppercase}
+.game,.event{display:block;width:100%;text-align:left;font-weight:500;font-size:14px;line-height:1.35;margin-bottom:8px}
+.game{background:var(--gray);border-color:transparent}
+.game:hover{border-color:var(--red);color:inherit}
+.game small,.event small{font-size:12px;font-weight:500}
+.game em{display:block;font-style:normal;font-weight:600;color:var(--red);margin-top:3px}
+.game .seen{background:white;font-size:12px;padding:2px 8px;margin-top:5px}
+.idle b{color:#111318;display:block}
+.areas{display:grid;gap:24px;margin-bottom:24px}
+.areas section{border-top:var(--line);padding-top:16px}
+.row>button small{display:inline;font-weight:500;margin-left:4px}
+.direction aside{margin-top:32px}
+.event{border:0;border-top:var(--line);border-radius:0;padding:12px 0;margin:0}
+#detail{width:min(520px,95vw);max-width:none;border-radius:20px}
+#detail section{border-top:var(--line);padding:12px 0}
+#detail section p{margin:4px 0}
+#detail::backdrop{background:#11131866}
+@media(prefers-reduced-motion:no-preference){.event.new{animation:fresh 2.4s ease-out}}
+@keyframes fresh{from{background:#e2231a26}}
+@media(max-width:600px){
+ .figures{grid-template-columns:1fr 1fr}
+ .figures>div:nth-child(3){border-left:0;padding-left:0}
+ .figures>div:nth-child(n+3){border-top:var(--line)}
+ .figures strong{font-size:44px}
+ nav a,nav a[aria-current]{min-width:54px;padding:5px 3px;font-size:11.5px}
+}
+@media(min-width:760px){
+ .top{display:grid;border:0;padding:0 0 8px;font-size:14px}
+ .line{display:grid;grid-template-columns:140px repeat(var(--days),minmax(0,1fr));gap:14px}
+ .line .none{display:block}
+ .day{display:none}
+ .areas{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+}
+@media(min-width:1100px){
+ .direction{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:48px}
+ .direction aside{margin:0}
+}
+
+
+/* Calendario mensual: el fin de semana manda */
+.calendar{margin-bottom:24px;border:var(--line);border-radius:16px;overflow:hidden}
+.calHead,.calWeek{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,1.35fr))}
+.calHead b{padding:10px 0;text-align:center;font-size:13px;color:#62656d}
+.calHead b:nth-child(n+6){color:white;background:var(--red)}
+.cell{position:relative;border-top:var(--line);border-left:var(--line);min-height:58px;background:#fafafb}
+.cell:first-child{border-left:0}
+.cell.weekend{background:white}
+.cell.other{color:#8b8e96}
+.cell.other>*{opacity:.55}
+.num{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;height:100%;border:0;border-radius:0;background:none;padding:8px 0;color:inherit;font-weight:600;min-width:0}
+.weekend .num{font-weight:700}
+.num span{background:var(--red);color:white;border-radius:20px;min-width:22px;padding:0 6px;font-size:13px;line-height:22px}
+.now{box-shadow:inset 0 0 0 2px var(--blue)}
+.picked{background:#fdeceb!important}
+.cell .game,.more{display:none}
+.slim{padding:8px 10px;font-size:13px;margin-bottom:6px;border-radius:10px}
+.slim em{margin:0 0 2px}
+.slim small{margin-top:2px}
+.pair{background:#fdeceb}
+#dayList{border-top:var(--line);padding-top:16px}
+#dayList .areas{gap:8px}
+.monthName:first-letter,.period b:first-letter{text-transform:uppercase}
+.period b{display:inline-block}
+@media(max-width:600px){.switch{display:flex}.switch button{flex:1;padding:0 6px;font-size:14px}}
+@media(min-width:760px){
+ .calHead,.calWeek{grid-template-columns:repeat(5,minmax(0,.62fr)) repeat(2,minmax(0,2fr))}
+ .cell{min-height:104px;padding:6px 8px}
+ .weekend{min-height:132px}
+ .num{flex-direction:row;justify-content:space-between;height:auto;min-height:32px;padding:0 2px 6px}
+ .weekend .num{font:700 26px/1 "Barlow Condensed","Arial Narrow",Impact,sans-serif}
+ .num span{font:600 13px/22px Inter,Arial,sans-serif}
+ .cell .game{display:block}
+ .more{display:block;border:0;background:none;color:var(--red);font-size:13px;padding:0 2px;min-height:32px}
+ .cell:not(.weekend) .slim{padding:6px;font-size:12px}
+ #dayList.auto{display:none}
+}
+@media(min-width:1100px){
+ .direction.wide{grid-template-columns:1fr}
+ .wide aside{margin-top:8px}
+ .wide aside .event{display:inline-block;vertical-align:top;width:calc(33% - 16px);margin-right:20px}
+}
