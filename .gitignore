@@ -14,3 +14,7 @@
 !icono-180.png
 !icono-512.png
 !manifest.webmanifest
+!actualizar_partidos.py
+!.github/
+!.github/workflows/
+!.github/workflows/actualizar-partidos.yml
