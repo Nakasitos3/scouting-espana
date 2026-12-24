@@ -342,13 +342,13 @@ article [aria-pressed=true]{background:var(--blue)}
 
 
 /* Categorías: un tono por edad y más intensidad cuanto más importante es la liga. El rojo queda para «con scouter». */
-.juv{--tone:#001a70}.cad{--tone:#6e4b12}.inf{--tone:#17564d}
-.t1{--fill:var(--tone);--ink:white}
-.t2{--fill:color-mix(in srgb,var(--tone) 80%,white);--ink:white}
-.t3{--fill:color-mix(in srgb,var(--tone) 38%,white);--ink:#111318}
-.t4{--fill:color-mix(in srgb,var(--tone) 24%,white);--ink:#111318}
-.t5{--fill:color-mix(in srgb,var(--tone) 14%,white);--ink:#111318}
-.t6{--fill:color-mix(in srgb,var(--tone) 7%,white);--ink:#111318}
+.juv{--tone:#1238c8}.cad{--tone:#966200}.inf{--tone:#007d58}
+.t1{--fill:color-mix(in srgb,var(--tone) 78%,black);--ink:white}
+.t2{--fill:var(--tone);--ink:white}
+.t3{--fill:color-mix(in srgb,var(--tone) 48%,white);--ink:#111318}
+.t4{--fill:color-mix(in srgb,var(--tone) 32%,white);--ink:#111318}
+.t5{--fill:color-mix(in srgb,var(--tone) 19%,white);--ink:#111318}
+.t6{--fill:color-mix(in srgb,var(--tone) 10%,white);--ink:#111318}
 .league-chip,.league-chip:hover{background:var(--fill);color:var(--ink)}
 .league-chip b{color:inherit;opacity:.85}
 .league-chip.t1{font-weight:700}
@@ -374,3 +374,12 @@ article [aria-pressed=true]{background:var(--blue)}
 article{position:relative}
 @media(min-width:760px){.ageName{display:block}}
 @media(min-width:1100px){#list>.ageHead{margin-top:8px!important}}
+
+/* Separación más marcada entre categorías */
+.ageName{font-size:13px;border-bottom:2px solid var(--tone);padding-bottom:3px;margin:12px 0 6px}
+.num+.ageName{margin-top:4px}
+.ageHead{background:var(--tone);color:white;border:0;border-radius:10px;padding:10px 14px}
+.ageHead small{color:white}
+.legend .ramp{font-weight:700}
+.legend .ramp i{width:16px;height:16px}
+article.juv,article.cad,article.inf{border-left:6px solid var(--fill);padding-left:16px}
