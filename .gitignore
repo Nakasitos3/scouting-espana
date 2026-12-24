@@ -1,0 +1,13 @@
+# Solo se publica lo que la web necesita
+*
+!.gitignore
+!.nojekyll
+!index.html
+!estilo.css
+!app.js
+!datos.js
+!config.js
+!vista-mapa.js
+!mapa.js
+!partidos.js
+!escudo.png

@@ -1,0 +1,92 @@
+const local=['localhost','127.0.0.1'].includes(location.hostname) &&
+  new URLSearchParams(location.search).has('emulador');
+const config=local?{projectId:'demo-scouting',apiKey:'demo'}:window.FIREBASE_CONFIG;
+const view=document.getElementById('view');
+if(!config) view.textContent='Falta conectar la base de datos. Consulta LEEME.md.';
+else iniciar().catch(()=>view.textContent='No se pudo iniciar la aplicación. Revisa la conexión y la configuración.');
+
+async function iniciar(){
+  const base='https://www.gstatic.com/firebasejs/13.5.1/';
+  const [App,A,F]=await Promise.all(['app','auth','firestore'].map(n=>import(base+'firebase-'+n+'.js')));
+  const app=App.initializeApp(config);
+  function authFor(instance,persistence){
+    const auth=A.initializeAuth(instance,{persistence});
+    if(local) A.connectAuthEmulator(auth,'http://127.0.0.1:9099');
+    return auth;
+  }
+  const auth=authFor(app,A.browserLocalPersistence);
+  const db=F.getFirestore(app);
+  if(local) F.connectFirestoreEmulator(db,'127.0.0.1',8080);
+  const col=name=>F.collection(db,name);
+  const ref=(name,id)=>F.doc(db,name,id);
+  const staff=id=>ref('staff',id);
+  function listen(name,filters,receive,error){
+    return F.onSnapshot(F.query(col(name),...filters),snapshot=>{
+      receive(snapshot.docs.map(d=>({...d.data(),docId:d.id})));
+    },error);
+  }
+  async function addPerson(data){
+    const instance=App.initializeApp(config,'alta-'+crypto.randomUUID());
+    let second;
+    try{
+      second=authFor(instance,A.inMemoryPersistence);
+      const password=Array.from(crypto.getRandomValues(new Uint8Array(20)),
+        n=>'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[n%64]).join('');
+      const {user}=await A.createUserWithEmailAndPassword(second,data.correo,password);
+      try{await F.setDoc(staff(user.uid),{...data,temporal:true,activo:true})}
+      catch(e){
+        try{await A.deleteUser(user)}catch{throw Error('revisar alta')}
+        throw e;
+      }
+      return password;
+    }finally{
+      try{if(second) await A.signOut(second)}finally{await App.deleteApp(instance)}
+    }
+  }
+  window.datos={
+    session:fn=>A.onAuthStateChanged(auth,u=>fn(u?.uid)),
+    login:(email,password)=>A.signInWithEmailAndPassword(auth,email,password),
+    reset:email=>A.sendPasswordResetEmail(auth,email),
+    logout:()=>A.signOut(auth),
+    async change(password){
+      const u=auth.currentUser;
+      await A.updatePassword(u,password);
+      await F.updateDoc(staff(u.uid),{temporal:false});
+    },
+    mine:(id,fn,error)=>F.onSnapshot(staff(id),{includeMetadataChanges:true},s=>{if(!s.metadata.hasPendingWrites)fn(s.data())},error),
+    watch:(name,fn,error)=>listen(name,[],fn,error),
+    week(name,day,uid,fn,error){
+      const filters=[F.where('semana','==',day)];
+      if(uid) filters.push(F.where('uid','==',uid));
+      return listen(name,filters,fn,error);
+    },
+    addPerson,
+    edit:(id,data)=>F.updateDoc(staff(id),data),
+    assign:(id,data)=>F.setDoc(ref('asignaciones',id),data),
+    seen:(id,visto)=>F.updateDoc(ref('asignaciones',id),{visto}),
+    note:(id,data)=>F.setDoc(ref('notas',id),{...data,fecha:F.serverTimestamp()}),
+    remove(id,hasNote){
+      const batch=F.writeBatch(db);
+      batch.delete(ref('asignaciones',id));
+      if(hasNote) batch.delete(ref('notas',id));
+      return batch.commit();
+    },
+    async upload(rows){
+      for(let i=0;i<rows.length;i+=300){
+        const filas=rows.slice(i,i+300).map(({id,...row})=>row);
+        await F.addDoc(col('lotes'),{filas,creado:F.serverTimestamp()});
+      }
+    },
+    async clear(ids){
+      for(let i=0;i<ids.length;i+=400){
+        const batch=F.writeBatch(db);
+        ids.slice(i,i+400).forEach(id=>batch.delete(ref('lotes',id)));
+        await batch.commit();
+      }
+    }
+  };
+  const script=document.createElement('script');
+  script.src='app.js';
+  script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
+  document.body.append(script);
+}
