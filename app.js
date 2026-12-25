@@ -59,7 +59,7 @@ function go(name){
   if(location.hash==='#'+name) render();
   else location.hash=name;
 }
-const ages=['','Juvenil','Cadete','Infantil'];
+const ages=['','Juvenil','Cadete','Infantil','Alevín'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const fmt=n=>n.toLocaleString('es-ES',{useGrouping:'always'});
 const weeks=new Map(), dates=new Map();
@@ -79,7 +79,7 @@ function indexWeeks(){
   for(const rows of weeks.values()) rows.sort((a,b)=>(a.d+(a.h||'99')).localeCompare(b.d+(b.h||'99')));
 }
 indexWeeks();
-const busy=w=>(weeks.get(w)||[]).length>=(myZones().length===zones.length&&myAges().length===3?50:1);
+const busy=w=>(weeks.get(w)||[]).length>=(myZones().length===zones.length&&myAges().length===ages.length-1?50:1);
 const opening=()=>busy(start)?start:ordered.find(w=>w>start&&busy(w))||start;
 
 function enter(){
@@ -400,7 +400,7 @@ function home(){
     panel('Zonas con más partidos',ranking.slice(0,6).filter(r=>r[1]).map(([name,n])=>line(name,n)+bar(100*n/ranking[0][1])).join('')||'Sin partidos',4)+
     '</div><details><summary>De dónde salen los partidos</summary>'+
     ['rfef','madrid'].map(k=>'<p>'+(k==='rfef'?'RFEF · Fecha de jornada, sin hora ni campo':'Madrid · Todas las categorías')+' · Última actualización '+esc(sources[k]?.actualizado||'sin datos')+'</p>').join('')+
-    table(['Zona','División de Honor Juvenil','Resto de juvenil, cadete e infantil'],myZones().map(z=>{
+    table(['Zona','División de Honor Juvenil','Resto de juvenil, cadete, infantil y alevín'],myZones().map(z=>{
       const n=manual.filter(m=>m.z===z&&myAges().includes(m.e)).length;
       return [codes[zones.indexOf(z)]+' · '+z,'Automático',z==='Madrid'?'Automático':n?'Cargado a mano ('+n+')':'Falta cargar'];
     }))+'</details></details>';
@@ -453,8 +453,8 @@ function parseRows(input,existing,indexed=false){
     if(missing>=0) return fail('Falta '+columns[missing]);
     z=zones.find(name=>norm(name)===norm(z));
     if(!z) return fail('Zona desconocida. Usa el nombre del mapa.');
-    e=['Juvenil','Cadete','Infantil'].find(name=>norm(name)===norm(e));
-    if(!e) return fail('Edad debe ser juvenil, cadete o infantil.');
+    e=ages.slice(1).find(name=>norm(name)===norm(e));
+    if(!e) return fail('Edad debe ser juvenil, cadete, infantil o alevín.');
     s=norm(s);
     if(!['m','masculino','f','femenino'].includes(s)) return fail('Usa M o F para el sexo.');
     s=s[0].toUpperCase();
@@ -850,7 +850,7 @@ const levels=[/divisi[oó]n de honor juvenil/i,/superliga/i,/nacional/i,/honor/i
 const level=m=>{const i=levels.findIndex(r=>r.test(m.c));return i<0?levels.length:i};
 // Tono por categoría e intensidad por importancia: t1 es lo más importante.
 const tiers=[1,1,2,2,3,4,5,6,6];
-const tone=m=>({Juvenil:'juv',Cadete:'cad',Infantil:'inf'})[m.e]+' t'+tiers[level(m)];
+const tone=m=>({Juvenil:'juv',Cadete:'cad',Infantil:'inf',Alevín:'ale'})[m.e]+' t'+tiers[level(m)];
 const rank=m=>ages.indexOf(m.e)*100+level(m)*10+(m.s==='F'?5:0);
 const legend=extra=>'<p class="legend">'+myAges().map(e=>'<span class="ramp '+tone({e,c:''})+'"><i class="t1"></i><i class="t2"></i><i class="t3"></i><i class="t4"></i><i class="t5"></i>'+e+'</span>').join('')+extra+'</p>';
 // Divisiones que existen aunque aún no tengan calendario (estructura.js).
@@ -868,7 +868,7 @@ const leagueName=(c,e)=>c+(norm(c).includes(norm(e).slice(0,5))?'':' '+e.toLower
 const pendingIn=(name,age,has)=>structure.filter(x=>x.z===name&&(!age||x.e===age)&&!has(x)).map(x=>({
   key:['pendiente',x.e,x.s,x.c,x.z].join('|'),pending:true,games:[],taken:0,groups:x.grupos||[],missing:x.faltan,season:x.temporada,
   name:leagueName(x.c,x.e)+(x.s==='F'&&!/femen/i.test(x.c)?' femenino':''),age:x.e,
-  rank:ages.indexOf(x.e)*100+x.nivel*10+(x.s==='F'?70:0),tone:({Juvenil:'juv',Cadete:'cad',Infantil:'inf'})[x.e]+' t'+Math.min(6,x.nivel)}));
+  rank:ages.indexOf(x.e)*100+x.nivel*10+(x.s==='F'?70:0),tone:({Juvenil:'juv',Cadete:'cad',Infantil:'inf',Alevín:'ale'})[x.e]+' t'+Math.min(6,x.nivel)}));
 function pendingRow(g,open,data){
   const n=g.groups.length;
   return '<button class="leagueRow pending '+g.tone+'" '+data+' aria-expanded="'+open+'"><i class="swatch"></i><span><b>'+esc(g.name)+'</b><small>Sin calendario todavía'+(g.season==='2026-27'?'':' · Según la temporada '+esc(g.season))+'</small></span><span>'+(n?fmt(n)+(n===1?' grupo':' grupos'):'Grupos por confirmar')+'</span></button>'+

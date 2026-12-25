@@ -13,7 +13,20 @@ PDF = "https://rfef.es/sites/default/files/2026-07/DHJ_Calendario_Grupo_%d.pdf"
 FED = {1: "Cataluña", 2: "C. Valenciana", 3: "Galicia", 5: "Madrid", 6: "Andalucía", 7: "Asturias", 9: "Aragón", 10: "Murcia",
        11: "Baleares", 12: "Navarra", 13: "Ceuta", 14: "Canarias", 15: "Canarias", 16: "Castilla y León", 17: "Extremadura",
        18: "Cantabria", 19: "La Rioja", 20: "Castilla-La Mancha", 21: "Melilla", 24: "País Vasco"}
-EDADES = ("Juvenil", "Cadete", "Infantil")
+EDADES = ("Juvenil", "Cadete", "Infantil", "Alevín")
+CLAVE = {"Alevín": "ALEV"}  # la federación lo escribe con y sin tilde
+
+
+def edad_de(nombre):
+    return next((e for e in EDADES if CLAVE.get(e, e.upper()) in nombre.upper()), None)
+
+
+def bonito(nombre):
+    nombre = nombre.capitalize()
+    for mal, bien in (("alevin", "alevín"), ("division ", "división "), ("autonomica", "autonómica"), ("f-7", "F-7")):
+        nombre = nombre.replace(mal, bien)
+    return nombre
+
 JXA = ("ObjC.import('PDFKit');function run(a){return ObjC.unwrap($.PDFDocument.alloc"
        ".initWithURL($.NSURL.fileURLWithPath(a[0])).string)}")
 
@@ -64,11 +77,11 @@ def honor_juvenil():
 
 def grupo_madrid(t):
     comp, gr = t
-    h = bajar("https://www.rffm.es/competicion/calendario?temporada=%s&tipojuego=1&competicion=%s&grupo=%s"
-              % (TEMPORADA_MADRID, comp["codigo"], gr["codigo"])).decode("utf8")
+    h = bajar("https://www.rffm.es/competicion/calendario?temporada=%s&tipojuego=%s&competicion=%s&grupo=%s"
+              % (TEMPORADA_MADRID, comp["juego"], comp["codigo"], gr["codigo"])).decode("utf8")
     cal = json.loads(re.search(r'id="__NEXT_DATA__"[^>]*>(.*?)</script>', h, re.S)[1])["props"]["pageProps"]["calendar"]
     nombre = limpio(comp["nombre"])
-    edad = next(e for e in EDADES if e.upper() in nombre)
+    edad = edad_de(nombre)
     res = []
     for r in (cal or {}).get("rounds") or []:
         m = re.search(r"\d\d-\d\d-\d{4}", r["jornada"])
@@ -78,7 +91,7 @@ def grupo_madrid(t):
                 continue  # descansos
             hora = x.get("hora") or ""
             res.append(dict(id="mad" + (x.get("codacta") or f"{gr['codigo']}-{r['codjornada']}-{x['codigo_equipo_local']}"),
-                            z="Madrid", e=edad, s="F" if "FEMENINO" in nombre else "M", c=nombre.capitalize(),
+                            z="Madrid", e=edad, s="F" if "FEMENINO" in nombre else "M", c=bonito(nombre),
                             g=limpio(gr["nombre"]).capitalize(), j=int(r["codjornada"]), d=iso(f),
                             h="" if hora == "00:00" else hora, l=limpio(x["equipo_local"]), v=limpio(x["equipo_visitante"]),
                             p=limpio(x.get("campo") or "")))
@@ -86,8 +99,12 @@ def grupo_madrid(t):
 
 
 def madrid():
-    comps = [c for c in json.loads(bajar(f"https://www.rffm.es/api/competitions?temporada={TEMPORADA_MADRID}&tipojuego=1"))
-             if any(e.upper() in c["nombre"] for e in EDADES)]
+    lista = lambda juego: [dict(c, juego=juego) for c in json.loads(
+        bajar(f"https://www.rffm.es/api/competitions?temporada={TEMPORADA_MADRID}&tipojuego={juego}")) if edad_de(c["nombre"])]
+    # Fútbol 11 (juego 1): todo. En alevín es solo de segundo año.
+    # Fútbol 7 (juego 2): solo alevín femenino, donde juegan las de segundo año (no hay liga femenina de fútbol 11).
+    # El alevín F-7 mixto junta primer y segundo año sin separarlos: no se recoge.
+    comps = lista(1) + [c for c in lista(2) if edad_de(c["nombre"]) == "Alevín" and "FEMENINO" in c["nombre"].upper()]
     grupos = [(c, g) for c in comps for g in json.loads(bajar(f"https://www.rffm.es/api/groups?competicion={c['codigo']}"))]
     with concurrent.futures.ThreadPoolExecutor(3) as ex:  # solo 3 a la vez
         partes = list(ex.map(grupo_madrid, grupos))
