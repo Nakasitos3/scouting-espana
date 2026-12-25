@@ -76,8 +76,22 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const fmt=n=>n.toLocaleString('es-ES',{useGrouping:'always'});
 const weeks=new Map(), dates=new Map();
 let ordered,previous=-1,dispose=()=>{},camera=null;
+// División de Honor: el PDF oficial no trae horas y pone casi todo en domingo. Si una fila cargada
+// es uno de esos partidos, no se añade otro: solo se le cambian el día y la hora.
+let honor,dated=new Map(); // dated: esos partidos ya con su día y hora
+const isHonor=m=>m.c==='División de Honor Juvenil'&&!m.id.startsWith('manual:');
 function indexWeeks(){
-  all=original.concat(manual);
+  if(!honor){honor=new Map();original.forEach((m,i)=>{if(isHonor(m))honor.set(key(m),i)})}
+  const extra=[];
+  dated=new Map();
+  all=original.slice();
+  for(const m of manual){
+    const i=m.c==='División de Honor Juvenil'?honor.get(key(m)):undefined;
+    if(i===undefined)extra.push(m);
+    else all[i]={...original[i],d:m.d,h:m.h||original[i].h,p:original[i].p||m.p,dated:true};
+    if(i!==undefined)dated.set(all[i].id,all[i]);
+  }
+  all=all.concat(extra);
   weeks.clear();
   const z=myZones(),e=myAges();
   for(const m of all){
@@ -203,7 +217,7 @@ function results(){
   const q=norm(filters.q||'');
   const rows=weekly.filter(m=>Object.keys(fields).every(k=>fits(m,k)) && (!q||norm([m.l,m.v,m.p].join(' ')).includes(q)));
   rows.sort((a,b)=>a.d.localeCompare(b.d)||rank(a)-rank(b)||a.c.localeCompare(b.c,'es')||a.g.localeCompare(b.g,'es',{numeric:true})||(a.h||'99').localeCompare(b.h||'99'));
-  $('count').textContent=fmt(rows.length)+(rows.length===1?' partido':' partidos')+(fresh()?' · Datos del '+fresh():'')+(rows.some(fromCeroacero)?' · Liga Nacional Juvenil fuera de Madrid: ceroacero.es':'');
+  $('count').textContent=fmt(rows.length)+(rows.length===1?' partido':' partidos')+(fresh()?' · Datos del '+fresh():'')+(rows.some(fromCeroacero)?' · División de Honor y Liga Nacional: con datos de ceroacero.es':'');
   draw(rows,false);
 }
 function draw(rows,agenda){
@@ -506,7 +520,7 @@ function upload(){
 
   function preview(){
     draft=paste.value;
-    const result=parseRows(draft,all);
+    const result=parseRows(draft,all.filter(m=>m.dated||!isHonor(m)));
     valid=result.valid;
     const previewRows=valid.filter(m=>myZones().includes(m.z)&&myAges().includes(m.e));
     const omitted=valid.length-previewRows.length;
@@ -802,7 +816,7 @@ function session(uid){
     subscriptions.push(api.own(uid,rows=>{if(token===generation)receiveOwn(rows)},()=>{}));
     subscriptions.push(()=>stopStaff(),()=>stopRecent?.(),api.watch('lotes',rows=>{
       if(token!==generation)return;
-      lots=rows.map(r=>r.docId);
+      lots=rows.map(r=>r.docId);lotsReady=true;
       manual=rows.flatMap(r=>r.filas).filter(m=>m&&zones.includes(m.z)&&
         typeof m.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(m.d)&&shift(m.d,0)===m.d&&
         [...'eschgjlvp'].every(k=>typeof m[k]==='string'))
@@ -917,15 +931,15 @@ function leaguesOf(list,count){
 const byId=new Map(original.map(m=>[m.id,m]));
 // abre el campo en el mapa del móvil
 // La Liga Nacional Juvenil de fuera de Madrid se carga en Firebase desde ceroacero.es: se cita la fuente.
-const fromCeroacero=m=>m.id.startsWith('manual:')&&m.c==='Liga Nacional Juvenil';
+const fromCeroacero=m=>m.dated||m.id.startsWith('manual:')&&m.c==='Liga Nacional Juvenil';
 const directions=m=>m.p?'<a class="directions" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Campo de fútbol '+m.p+', '+m.z)+'">Cómo llegar</a>':'';
 const fresh=()=>{
   const d=['madrid','rfef'].map(k=>sources[k]?.actualizado).filter(Boolean).sort()[0];
   return d?new Date(d.slice(0,10)+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long'}):'';
 };
-const findMatch=id=>byId.get(id)||manual.find(m=>m.id===id);
+const findMatch=id=>dated.get(id)||byId.get(id)||manual.find(m=>m.id===id);
 // Avisos de Mi agenda: lo que este dispositivo aún no ha visto de mis próximos partidos.
-let ownRows=[];
+let ownRows=[],lotsReady=false; // sin los partidos cargados, las fechas antiguas parecerían cambios
 const newsKey=()=>'avisos:'+user;
 const known=()=>{try{return JSON.parse(localStorage.getItem(newsKey()))||{}}catch{return {}}};
 const saveKnown=k=>{try{localStorage.setItem(newsKey(),JSON.stringify(k))}catch{}};
@@ -940,6 +954,7 @@ function receiveOwn(rows){
   refresh();
 }
 function news(){
+  if(!lotsReady)return [];
   const k=known(),now=localDate(new Date());
   return ownRows.map(findMatch).filter(m=>m&&m.d>=now).map(m=>{
     const old=k[m.id];
