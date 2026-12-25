@@ -23,3 +23,5 @@
 !escudos.js
 !escudos/
 !escudos/*.png
+!excel.js
+!exceljs.min.js

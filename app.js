@@ -35,7 +35,7 @@ for(const source of Object.values(sources)){
 
 const api=window.datos;
 let weekReady=false,assignments=[],manual=[],people=[],scouts=[],profile={},lots=[],weekNotes=[];
-const rights={verAsignaciones:'Ve quién va a cada partido',verNotas:'Lee las notas de todos',asignar:'Asigna partidos a otros',cargar:'Carga partidos',equipo:'Gestiona el equipo'};
+const rights={verAsignaciones:'Ve quién va a cada partido',verNotas:'Lee los comentarios de todos',asignar:'Asigna partidos a otros',cargar:'Carga partidos',equipo:'Gestiona el equipo'};
 const boss=()=>profile.rol==='responsable';
 const allowed=(p,k)=>p.permisos?.[k]??(k==='verAsignaciones');
 const can=k=>boss()||allowed(profile,k);
@@ -349,14 +349,15 @@ function draw(rows,agenda){
     const card=document.createElement('article');
     card.dataset.match=m.id;
     card.className=tone(m);
-    card.innerHTML='<div><b>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(venue(m))+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p></div><div></div>';
+    card.innerHTML='<div><b>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(venue(m))+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p>'+(agenda?a.filter(x=>x.who===user&&x.notes).map(x=>'<p class="note mine">'+esc(x.notes)+'</p>').join(''):'')+'</div><div></div>';
     const controls=card.lastElementChild;
     if(timeable(m))card.children[1].append(timeForm(m));
     if(agenda){
       for(const x of a.filter(x=>x.who===user)){
         const box=document.createElement('div');
-        box.innerHTML='<button class="primary" aria-pressed="'+x.seen+'">'+(x.seen?'✓ ':'')+'Visto</button><details data-key="'+esc(x.docId)+'"><summary>Nota</summary><div><textarea aria-label="Nota" maxlength="4000" rows="3"></textarea><small>Escribe solo lo necesario sobre menores.</small><small role="status"></small></div></details>';
-        box.querySelector('button').onclick=()=>write(api.seen(x.docId,!x.seen));
+        box.innerHTML='<button class="primary" aria-pressed="'+x.seen+'">'+(x.seen?'✓ ':'')+'Visto</button><details data-key="'+esc(x.docId)+'"><summary>'+(x.hasNote&&x.notes?'Editar comentario':'Escribir comentario')+'</summary><div><textarea aria-label="Comentario del partido" placeholder="¿Qué has visto en el partido?" maxlength="'+noteMax+'" rows="6"></textarea><small class="count"></small><small>Escribe solo lo necesario sobre menores.</small><small role="status"></small></div></details>';
+        // Al marcar Visto se abre el comentario para escribirlo en el momento.
+        box.querySelector('button').onclick=()=>{if(!x.seen)box.querySelector('details').open=true;write(api.seen(x.docId,!x.seen))};
         bindNote(box.querySelector('details div'),x);
         controls.append(box);
       }
@@ -384,7 +385,7 @@ function draw(rows,agenda){
           remove.textContent='Quitar asignación';
           remove.onclick=()=>{
             const id=select.value;
-            ask('¿Quitar la asignación de '+personName(id)+' si existe? Su nota se conserva.','Quitar',()=>write(api.remove(docKey(m.id,id),false)));
+            ask('¿Quitar la asignación de '+personName(id)+' si existe? Su comentario se conserva.','Quitar',()=>write(api.remove(docKey(m.id,id),false)));
           };
           select.parentElement.append(remove);
         }
@@ -403,7 +404,7 @@ function draw(rows,agenda){
             const latest=assignments.find(r=>r.docId===x.docId);
             if(!latest)return refresh();
             if(!x.hasNote&&!x.seen&&(latest.hasNote||latest.seen)){
-              notice('El partido ha cambiado. Revisa las notas antes de quitarlo.');
+              notice('El partido ha cambiado. Revisa los comentarios antes de quitarlo.');
               return refresh();
             }
             const entry=pending.get(x.docId);
@@ -411,8 +412,8 @@ function draw(rows,agenda){
             write(api.remove(x.docId,!keep&&(latest.hasNote||!!entry)),()=>pending.delete(x.docId));
           }else write(api.assign(docKey(m.id,person),{partido:m.id,uid:person,semana,visto:false}));
         }
-        if(x&&keep)ask('Se quitará la asignación de '+personName(person)+'. Su nota se conserva.','Quitar',commit);
-        else if(x&&(x.hasNote||pending.has(x.docId)||x.seen))ask('Se perderán las notas y el estado de esta asignación.','Quitar',commit);
+        if(x&&keep)ask('Se quitará la asignación de '+personName(person)+'. Su comentario se conserva.','Quitar',commit);
+        else if(x&&(x.hasNote||pending.has(x.docId)||x.seen))ask('Se perderán el comentario y el estado de esta asignación.','Quitar',commit);
         else if(!x && a.length) ask('Ya va '+a.map(item=>personName(item.who)).join(', ')+'. Se marcará como repetido.','Asignar igualmente',commit);
         else commit();
       };
@@ -696,7 +697,7 @@ function upload(){
     });
   };
   $('remove').disabled=!lots.length;
-  $('remove').onclick=()=>ask('Se borrarán TODOS los partidos manuales de España, también los de otras zonas y edades. Las asignaciones y notas seguirán guardadas sin partido visible.','Borrar',()=>write(api.clear(lots)));
+  $('remove').onclick=()=>ask('Se borrarán TODOS los partidos manuales de España, también los de otras zonas y edades. Las asignaciones y los comentarios seguirán guardados sin partido visible.','Borrar',()=>write(api.clear(lots)));
   preview();
 }
 window.onhashchange=()=>{page=0;render()};
@@ -785,6 +786,7 @@ async function write(operation,done=()=>{}){
     refresh();
   }
 }
+const noteMax=500;
 function status(id,text){
   for(const field of document.querySelectorAll('textarea[data-note]')){
     if(field.dataset.note===id)field.closest('div').lastElementChild.textContent=text;
@@ -803,7 +805,7 @@ function send(id,item){
     if(item!==pending.get(id))return;
     item.failed=true;item.sending=false;
     status(id,'No se ha guardado');
-    notice('No se ha guardado una nota. Vuelve a editarla para reintentar.');
+    notice('No se ha guardado un comentario. Vuelve a editarlo para reintentar.');
   });
 }
 function flush(){
@@ -815,9 +817,12 @@ function bindNote(box,x){
   field.readOnly=x.who!==user;
   const item=pending.get(id);
   field.value=item?.data.texto??x.notes;
+  const count=()=>{box.querySelector('.count').textContent=field.value.length+' de '+noteMax+' caracteres'};
+  count();
   box.lastElementChild.textContent=item?(item.failed?'No se ha guardado':'Guardando…'):x.hasNote?'Guardado':'';
   if(field.readOnly)return;
   field.oninput=()=>{
+    count();
     clearTimeout(pending.get(id)?.timer);
     const entry={data:{partido:x.id,uid:user,semana:x.semana||start,texto:field.value}};
     pending.set(id,entry);
@@ -917,7 +922,7 @@ function session(uid){
     const first=!user;
     profile=p;user=uid;people=[{...p,docId:uid}];scouts=[uid];
     indexWeeks();notice('');
-    $('privacy').textContent='Beta · Las notas las leen su autor, los responsables y quienes tengan permiso.';
+    $('privacy').textContent='Beta · Los comentarios los leen su autor, los responsables y quienes tengan permiso.';
     if(first)enter();
     else{
       if(!myZones().includes(filters.z))filters.z='';
@@ -1248,12 +1253,13 @@ function direction(){
   const feed=(recent||[]).map(r=>({...r,m:findMatch(r.partido),at:r.creado?.toDate?.()||new Date()})).filter(r=>r.m);
   const last=newest;
   newest=Math.max(newest,...feed.map(r=>+r.at));
-  $('view').innerHTML='<div class="row between"><h2>Dirección</h2><span class="live-state'+(ready&&navigator.onLine?'':' off')+'">'+(!navigator.onLine?'Sin conexión':ready?'En directo':'Conectando…')+'</span></div>'+
+  $('view').innerHTML='<div class="row between"><h2>Dirección</h2><div class="row"><button id="excel"'+(exporting?' disabled':'')+'>'+(exporting?'Preparando…':'Descargar Excel')+'</button><span class="live-state'+(ready&&navigator.onLine?'':' off')+'">'+(!navigator.onLine?'Sin conexión':ready?'En directo':'Conectando…')+'</span></div></div>'+
     '<div class="figures">'+figure(fmt(going.length),fmt(rows.length),'Partidos con scouter')+figure(who.filter(id=>active.includes(id)).length,active.length,'Scouters con partido')+
     figure(covered.size,area.length,'Comunidades con scouter')+figure(together.length,'','Partidos en los que coinciden')+'</div>'+
     '<div class="direction'+(cal?' wide':'')+'"><div><div class="switch" role="group" aria-label="Ver por"><button data-board="calendar" aria-pressed="'+cal+'">Calendario</button><button data-board="scouters" aria-pressed="'+(board==='scouters')+'">Scouters</button><button data-board="areas" aria-pressed="'+(board==='areas')+'">Comunidades</button></div>'+body+
     (lost?'<p class="warn">'+lost+(lost===1?' asignación apunta':' asignaciones apuntan')+' a un partido que ya no está en el calendario.</p>':'')+'</div>'+
     '<aside><h3>Últimas elecciones</h3>'+(feed.map(r=>'<button class="event'+(last&&+r.at>last?' new':'')+'" data-open="'+esc(r.partido)+'" data-week="'+monday(r.m.d)+'"><small>'+ago(r.at)+'</small><b>'+esc(personName(r.uid))+'</b> va a '+versus(r.m)+'<small>'+esc(r.m.z)+' · '+esc(pretty(r.m.d))+'</small></button>').join('')||'<p>Aquí saldrá cada partido que elija un scouter.</p>')+'</aside></div>';
+  $('excel').onclick=exportExcel;
   $('view').querySelectorAll('[data-board]').forEach(b=>b.onclick=()=>{
     board=b.dataset.board;
     refresh(true);
@@ -1281,6 +1287,70 @@ function direction(){
   if($('closeDay'))$('closeDay').onclick=()=>{picked='';refresh(true)};
   if($('detail').open)showMatch();
 }
+// Informe en Excel: todo el historial, una hoja por comunidad. El diseño está en excel.js.
+let exporting=false;
+const library=src=>new Promise((ok,no)=>{
+  const s=document.createElement('script');
+  s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(Error(src))};
+  document.head.append(s);
+});
+const localDay=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const womens=(m,name)=>name+(m.s==='F'&&!/fem/i.test(name)?' femenino':'');
+function visitRows(rows,comments){
+  const visits=new Map(rows.map(r=>[r.docId,r])),texts=new Map(comments.map(n=>[n.docId,n]));
+  return [...new Set([...visits.keys(),...texts.keys()])].map(id=>{
+    const r=visits.get(id),n=texts.get(id),{partido,uid,semana}=r||n;
+    let m=findMatch(partido);
+    if(!m){ // ya no está en el calendario: se recupera lo que dice su identificador
+      let old=[];
+      try{if(partido.startsWith('manual:'))old=JSON.parse(partido.slice(7))}catch{}
+      const [z,e,s,c,g,j,l,v]=old,caps=t=>(t||'').replace(/(^|[\s.(-])(\p{L})/gu,(x,a,b)=>a+b.toUpperCase());
+      m={z:zones.find(x=>norm(x)===z)||'Sin comunidad',e:ages.find(x=>x&&norm(x)===e)||'Otras',s:s==='f'?'F':'M',c:caps(c)||'Partido que ya no está en el calendario',g:caps(g),j:j||'',l:caps(l)||'Partido retirado del calendario',v:caps(v),p:'',h:'',d:semana};
+    }
+    const when=n?.fecha?.toDate?.();
+    return {id:partido,z:m.z,e:m.e,key:[m.e,m.s,m.c].join('|'),div:womens(m,leagueName(m.c,m.e)),rank:rank(m),g:m.g||'',j:String(m.j??''),d:m.d,h:m.h||'',l:teamName(m.l),v:teamName(m.v),p:m.p?venue(m):'',scouter:personName(uid),visto:!!r?.visto,comentario:(n?.texto||'').trim(),fecha:when&&n.texto?.trim()?localDay(when):''};
+  });
+}
+function divisionsByZone(){
+  const out=Object.fromEntries(zones.map(z=>[z,new Map()]));
+  for(const m of all){
+    const list=out[m.z],key=[m.e,m.s,m.c].join('|');
+    if(!list)continue;
+    if(!list.has(key))list.set(key,{key,name:womens(m,leagueName(m.c,m.e)),age:m.e,rank:rank(m),total:0});
+    list.get(key).total++;
+  }
+  return Object.fromEntries(zones.map(z=>[z,[...out[z].values(),...pendingIn(z,'',x=>loadedLeagues().has(norm([x.z,x.e,x.s,x.c].join('|')))).map(g=>({key:g.key,name:g.name,age:g.age,rank:g.rank,total:0}))]]));
+}
+async function exportExcel(){
+  if(exporting)return;
+  if(!navigator.onLine)return notice('Para descargar el Excel hace falta conexión.');
+  if(!lotsReady)return notice('Los partidos aún se están cargando. Prueba en unos segundos.');
+  const token=generation;
+  exporting=true;flush();refresh(true);
+  try{
+    const [rows,comments,logo]=await Promise.all([api.everyone(),api.allNotes(),
+      fetch('escudo-ligero.png').then(r=>r.blob()).then(b=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.onerror=no;f.readAsDataURL(b)})),
+      window.crearExcel||library('excel.js?v=27'),window.ExcelJS||library('exceljs.min.js?v=440')]);
+    if(token!==generation)return;
+    const now=localDay(new Date()),season=+now.slice(0,4)-(now.slice(5)<'07-01'?1:0);
+    const data=await crearExcel(ExcelJS,{filas:visitRows(rows,comments),zonas:zones,divisiones:divisionsByZone(),generado:now.split('-').reverse().join('/'),temporada:season+'-'+String(season+1).slice(2),logo});
+    if(token!==generation)return;
+    const type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',file=new File([data],'captacion-nacional-'+now+'.xlsx',{type});
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})) // en el móvil se guarda o se envía desde el menú de compartir
+      ask('El Excel está listo: '+(rows.length===1?'1 partido elegido':fmt(rows.length)+' partidos elegidos')+'.','Guardar o enviar',()=>navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')notice('No se ha podido abrir el menú de compartir.')}));
+    else{
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    }
+  }catch(e){
+    console.error(e);
+    if(token===generation)notice('No se ha podido preparar el Excel. Revisa la conexión y prueba otra vez.');
+  }finally{
+    exporting=false;
+    if(token===generation)refresh(true);
+  }
+}
 function showMatch(){
   const m=findMatch(opened);
   if(!m)return $('detail').close();
@@ -1307,7 +1377,7 @@ function showMatch(){
       if(!x&&id===user)learn(m);
       write(x?api.remove(docKey(m.id,id),!!latest?.hasNote):api.assign(docKey(m.id,id),{partido:m.id,uid:id,semana,visto:false})).then(failed);
     };
-    if(x&&(x.hasNote||x.seen))ask('Se perderán las notas y el estado de '+personName(id)+' en este partido.','Quitar',act);
+    if(x&&(x.hasNote||x.seen))ask('Se perderán el comentario y el estado de '+personName(id)+' en este partido.','Quitar',act);
     else act();
   });
 }

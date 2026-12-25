@@ -134,7 +134,10 @@ article summary{line-height:1.4;padding:11px 0;color:var(--blue)}
 article details{padding:0 6px;border:0}
 article .primary{min-height:50px}
 article [aria-pressed=true]{background:var(--blue)}
-.note{white-space:pre-wrap}
+.note{white-space:pre-wrap;overflow-wrap:anywhere}
+.note.mine{border-left:3px solid var(--red);padding-left:12px;margin:10px 0 0;max-width:62ch}
+.count{display:block;text-align:right;font-variant-numeric:tabular-nums}
+article button.primary[aria-pressed=true]{background:#007d58;border-color:#007d58;color:white}
 #map canvas{display:block;cursor:grab;user-select:none;mask-image:none}
 #map canvas:active{cursor:grabbing}
 #pins{pointer-events:none}

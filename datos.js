@@ -67,6 +67,7 @@ async function iniciar(){
     recent:(fn,error)=>listen('asignaciones',[F.orderBy('creado','desc'),F.limit(12)],fn,error),
     // Partidos aplazados: pasa la asignación y su nota (si hay) a la semana nueva, las dos a la vez.
     everyone:async()=>(await F.getDocsFromServer(col('asignaciones'))).docs.map(d=>({...d.data(),docId:d.id})),
+    allNotes:async()=>(await F.getDocsFromServer(col('notas'))).docs.map(d=>({...d.data(),docId:d.id})),
     notesOf:async uid=>new Map((await F.getDocsFromServer(F.query(col('notas'),F.where('uid','==',uid)))).docs.map(d=>[d.id,d.data()])),
     move(id,semana,hasNote){
       const batch=F.writeBatch(db);
@@ -104,7 +105,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=26';
+  script.src='app.js?v=27';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }
