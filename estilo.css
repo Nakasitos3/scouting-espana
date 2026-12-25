@@ -342,7 +342,7 @@ article [aria-pressed=true]{background:var(--blue)}
 
 
 /* Categorías: un tono por edad y más intensidad cuanto más importante es la liga. El rojo queda para «con scouter». */
-.juv{--tone:#1238c8}.cad{--tone:#966200}.inf{--tone:#007d58}
+.juv{--tone:#4b515c}.cad{--tone:#966200}.inf{--tone:#007d58}
 .t1{--fill:color-mix(in srgb,var(--tone) 78%,black);--ink:white}
 .t2{--fill:var(--tone);--ink:white}
 .t3{--fill:color-mix(in srgb,var(--tone) 48%,white);--ink:#111318}

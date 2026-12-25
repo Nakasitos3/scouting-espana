@@ -53,7 +53,7 @@ function layout(region,rows){
   return items.map((item,i)=>({...item,...slots[i]})).sort((a,b)=>a.v-b.v);
 }
 // Cada categoría con su tono: cara izquierda, derecha y techo.
-const blockTones={Juvenil:['#0c2890','#1238c8','#7f95e6'],Cadete:['#6e4800','#a96f00','#e0b05a'],Infantil:['#005c41','#007d58','#69bfa3']};
+const blockTones={Juvenil:['#2a2e35','#4b515c','#a9aeb8'],Cadete:['#6e4800','#a96f00','#e0b05a'],Infantil:['#005c41','#007d58','#69bfa3']};
 function drawMap(zone,rows,ranking,choose,open,focus){
   const data=window.MAPA.zonas;
   if(!terrain.size){
