@@ -719,7 +719,7 @@ function clearScreen(){
   dispose();dispose=()=>{};camera=null;previous=-1;
   pending.clear();user=null;profile={};deferred=false;draft='';
   assignments=[];weekNotes=[];weekly=[];people=[];scouts=[];manual=[];lots=[];
-  filters={};start=today();indexWeeks();ownRows=[];
+  filters={};start=today();indexWeeks();ownRows=[];ownFull=[];lotsReady=false;tried.clear();clearTimeout(moveTimer);
   resetCalendar();month='';picked='';league='';region='';focus='';
   recent=null;opened='';newest=0;board='calendar';$('detail').replaceChildren();
   $('delivery')?.remove();
@@ -816,12 +816,12 @@ function session(uid){
     subscriptions.push(api.own(uid,rows=>{if(token===generation)receiveOwn(rows)},()=>{}));
     subscriptions.push(()=>stopStaff(),()=>stopRecent?.(),api.watch('lotes',rows=>{
       if(token!==generation)return;
-      lots=rows.map(r=>r.docId);lotsReady=true;
+      lots=rows.map(r=>r.docId);lotsReady=true;tried.clear();
       manual=rows.flatMap(r=>r.filas).filter(m=>m&&zones.includes(m.z)&&
         typeof m.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(m.d)&&shift(m.d,0)===m.d&&
         [...'eschgjlvp'].every(k=>typeof m[k]==='string'))
         .map(m=>({...m,id:'manual:'+key(m)}));
-      indexWeeks();refresh();
+      indexWeeks();refresh();fixWeeks();
     },fail));
   },fail));
 }
@@ -945,7 +945,37 @@ const known=()=>{try{return JSON.parse(localStorage.getItem(newsKey()))||{}}catc
 const saveKnown=k=>{try{localStorage.setItem(newsKey(),JSON.stringify(k))}catch{}};
 const mark=m=>[m.d,m.h||'',m.p||''];
 function learn(m){const k=known();k[m.id]=mark(m);saveKnown(k)} // lo que elijo yo no es novedad
+// Si un partido cambia de semana, su asignación y su nota pasan a la nueva.
+// Cada scouter corrige las suyas; el responsable, las de todos, una vez por cada cambio de datos.
+let ownFull=[],moveTimer=0,tried=new Set();
+function fixWeeks(){clearTimeout(moveTimer);moveTimer=setTimeout(moveWeeks,3000)}
+async function moveWeeks(){
+  const token=generation,who=user;
+  if(!who||!lotsReady)return;
+  const seal='semanas:'+who,data=JSON.stringify([Object.values(sources).map(s=>s.actualizado),[...lots].sort()]);
+  let all=ownFull,every=false,done=true;
+  try{
+    if(boss()&&localStorage.getItem(seal)!==data){all=await api.everyone();every=true}
+  }catch{}
+  const late=groupBy(all.filter(r=>{
+    const m=findMatch(r.partido);
+    return m&&r.semana!==monday(m.d)&&!tried.has(r.docId);
+  }),r=>r.uid);
+  for(const [uid,rows] of late){
+    try{
+      if(token!==generation)return;
+      const notes=await api.notesOf(uid);
+      for(const r of rows){
+        if(token!==generation)return;
+        tried.add(r.docId); // un intento por cambio de datos: dos versiones abiertas no se pelean
+        await api.move(r.docId,monday(findMatch(r.partido).d),notes.has(r.docId));
+      }
+    }catch{done=false}
+  }
+  if(every&&done&&token===generation)try{localStorage.setItem(seal,data)}catch{}
+}
 function receiveOwn(rows){
+  ownFull=rows;fixWeeks();
   ownRows=rows.map(r=>r.partido);
   if(ownRows.length){ // sin conexión llega vacío: no olvidar nada
     const k=known(),mine=new Set(ownRows),gone=Object.keys(k).filter(id=>!mine.has(id));
@@ -1088,7 +1118,7 @@ function direction(){
     figure(covered.size,area.length,'Comunidades con scouter')+figure(together.length,'','Partidos en los que coinciden')+'</div>'+
     '<div class="direction'+(cal?' wide':'')+'"><div><div class="switch" role="group" aria-label="Ver por"><button data-board="calendar" aria-pressed="'+cal+'">Calendario</button><button data-board="scouters" aria-pressed="'+(board==='scouters')+'">Scouters</button><button data-board="areas" aria-pressed="'+(board==='areas')+'">Comunidades</button></div>'+body+
     (lost?'<p class="warn">'+lost+(lost===1?' asignación apunta':' asignaciones apuntan')+' a un partido que ya no está en el calendario.</p>':'')+'</div>'+
-    '<aside><h3>Últimas elecciones</h3>'+(feed.map(r=>'<button class="event'+(last&&+r.at>last?' new':'')+'" data-open="'+esc(r.partido)+'" data-week="'+esc(r.semana)+'"><small>'+ago(r.at)+'</small><b>'+esc(personName(r.uid))+'</b> va a '+versus(r.m)+'<small>'+esc(r.m.z)+' · '+esc(pretty(r.m.d))+'</small></button>').join('')||'<p>Aquí saldrá cada partido que elija un scouter.</p>')+'</aside></div>';
+    '<aside><h3>Últimas elecciones</h3>'+(feed.map(r=>'<button class="event'+(last&&+r.at>last?' new':'')+'" data-open="'+esc(r.partido)+'" data-week="'+monday(r.m.d)+'"><small>'+ago(r.at)+'</small><b>'+esc(personName(r.uid))+'</b> va a '+versus(r.m)+'<small>'+esc(r.m.z)+' · '+esc(pretty(r.m.d))+'</small></button>').join('')||'<p>Aquí saldrá cada partido que elija un scouter.</p>')+'</aside></div>';
   $('view').querySelectorAll('[data-board]').forEach(b=>b.onclick=()=>{
     const before=board;
     board=b.dataset.board;

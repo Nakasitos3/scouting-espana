@@ -66,6 +66,15 @@ async function iniciar(){
     edit:(id,data)=>F.updateDoc(staff(id),data),
     assign:(id,data)=>F.setDoc(ref('asignaciones',id),{...data,creado:F.serverTimestamp()}),
     recent:(fn,error)=>listen('asignaciones',[F.orderBy('creado','desc'),F.limit(12)],fn,error),
+    // Partidos aplazados: pasa la asignación y su nota (si hay) a la semana nueva, las dos a la vez.
+    everyone:async()=>(await F.getDocsFromServer(col('asignaciones'))).docs.map(d=>({...d.data(),docId:d.id})),
+    notesOf:async uid=>new Map((await F.getDocsFromServer(F.query(col('notas'),F.where('uid','==',uid)))).docs.map(d=>[d.id,d.data()])),
+    move(id,semana,hasNote){
+      const batch=F.writeBatch(db);
+      batch.update(ref('asignaciones',id),{semana});
+      if(hasNote)batch.update(ref('notas',id),{semana});
+      return batch.commit();
+    },
     seen:(id,visto)=>F.updateDoc(ref('asignaciones',id),{visto}),
     note:(id,data)=>F.setDoc(ref('notas',id),{...data,fecha:F.serverTimestamp()}),
     remove(id,hasNote){
@@ -89,7 +98,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=20';
+  script.src='app.js?v=21';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }
