@@ -20,3 +20,6 @@
 !.github/workflows/actualizar-partidos.yml
 !escudo-ligero.png
 !estructura.js
+!escudos.js
+!escudos/
+!escudos/*.png

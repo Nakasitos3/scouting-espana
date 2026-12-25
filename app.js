@@ -38,6 +38,18 @@ const scope=(k,values)=>boss()||!profile[k]?.length?values:values.filter(v=>prof
 const myZones=()=>scope('zonas',zones);
 const myAges=()=>scope('edades',ages.slice(1));
 const teamName=value=>value===value.toUpperCase()?value.replace(/(?:[A-Z]\.){2,}|\p{L}+/gu,w=>w.includes('.')?w:w[0]+w.slice(1).toLowerCase()):value;
+// Escudo pequeño junto al nombre. Si no hay o no carga, queda solo el nombre.
+const crests=window.ESCUDOS||{madrid:{},honor:{}};
+function crest(name){
+  const own=crests.honor[name],i=crests.madrid[name];
+  const src=own?'escudos/'+own:i===undefined?'':crests.web+encodeURIComponent(crests.archivos[i]);
+  return src?'<img class="crest" src="'+esc(src)+'" alt="" width="20" height="20" loading="lazy" decoding="async">':'';
+}
+const teamTag=name=>{ // el escudo no se separa de la primera palabra
+  const [first,...rest]=teamName(name).split(' ');
+  return '<span class="team">'+crest(name)+esc(first)+'</span>'+(rest.length?' '+esc(rest.join(' ')):'');
+};
+document.addEventListener('error',e=>{if(e.target.className==='crest')e.target.remove()},true);
 const personName=id=>people.find(p=>p.docId===id)?.nombre||'Sin ficha';
 const docKey=(id,uid)=>encodeURIComponent(id)+'__'+uid;
 let user=null, start=today(), page=0, filters={}, weekly=[], all=[], draft='';
@@ -213,7 +225,7 @@ function draw(rows,agenda){
     const card=document.createElement('article');
     card.dataset.match=m.id;
     card.className=tone(m);
-    card.innerHTML='<div><b>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+esc(teamName(m.l))+' – '+esc(teamName(m.v))+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(m.p||'Campo por confirmar')+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p></div><div></div>';
+    card.innerHTML='<div><b>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(m.p||'Campo por confirmar')+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p></div><div></div>';
     const controls=card.lastElementChild;
     if(agenda){
       for(const x of a.filter(x=>x.who===user)){
@@ -344,7 +356,7 @@ function agendaView(){
     const m=matches.get(x.id);
     if(!m)continue;
     const item=document.createElement('section');
-    item.innerHTML='<h3>'+esc(personName(x.who))+' · '+esc(teamName(m.l))+' – '+esc(teamName(m.v))+'</h3>'+esc(pretty(m.d)+' '+m.h)+(x.seen?' · Visto':'')+(x.notes?'<p class="note">'+esc(x.notes)+'</p>':'');
+    item.innerHTML='<h3>'+esc(personName(x.who))+' · '+versus(m)+'</h3>'+esc(pretty(m.d)+' '+m.h)+(x.seen?' · Visto':'')+(x.notes?'<p class="note">'+esc(x.notes)+'</p>':'');
     if(boss()&&x.docId){
       const b=document.createElement('button');
       b.textContent=x.seen?'Desmarcar visto':'Visto';
@@ -944,7 +956,7 @@ function newsBox(){
     list.slice(0,6).map(({m,isNew,text})=>'<button data-day="'+m.d+'"><b>'+esc(text)+'</b>'+versus(m)+'<small>'+esc(isNew?[pretty(m.d),m.h||'Hora por confirmar',m.p||'Campo por confirmar'].join(' · '):pretty(m.d))+'</small></button>').join('')+
     (list.length>6?'<p>Y '+(list.length-6)+' más en el calendario.</p>':'')+'</section>';
 }
-const versus=m=>esc(teamName(m.l))+' – '+esc(teamName(m.v));
+const versus=m=>teamTag(m.l)+' – '+teamTag(m.v);
 function ago(date){
   const min=Math.floor((Date.now()-date)/60000);
   if(min<1)return 'Ahora mismo';
