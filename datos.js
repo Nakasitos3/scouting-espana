@@ -55,12 +55,11 @@ async function iniciar(){
     },
     mine:(id,fn,error)=>F.onSnapshot(staff(id),{includeMetadataChanges:true},s=>{if(!s.metadata.hasPendingWrites)fn(s.data())},error),
     watch:(name,fn,error)=>listen(name,[],fn,error),
-    week(name,day,uid,fn,error){
-      const filters=[F.where('semana','==',day)];
+    week(name,days,uid,fn,error){
+      const filters=[F.where('semana','in',days)];
       if(uid) filters.push(F.where('uid','==',uid));
       return listen(name,filters,fn,error);
     },
-    months:(from,to,fn,error)=>listen('asignaciones',[F.where('semana','>=',from),F.where('semana','<=',to)],fn,error),
     own:(uid,fn,error)=>listen('asignaciones',[F.where('uid','==',uid)],fn,error),
     addPerson,
     edit:(id,data)=>F.updateDoc(staff(id),data),
@@ -105,7 +104,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=25';
+  script.src='app.js?v=26';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }

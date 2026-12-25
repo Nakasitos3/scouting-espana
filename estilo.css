@@ -37,7 +37,6 @@ h1 span{display:inline-block}
 .period{gap:0;white-space:nowrap;font-size:15px}
 .period button{border:0;border-radius:30px;min-width:44px;padding:0 10px}
 #prev,#next{font-size:24px}
-#now{color:var(--red);background:var(--gray)}
 #scope select{padding-inline:10px}
 .headline strong{font-size:clamp(46px,6vw,78px);display:block}
 #map{position:relative;margin-inline:calc(-1 * var(--pad));height:clamp(360px,54vh,580px);overflow:hidden}
@@ -96,9 +95,6 @@ dialog{max-width:min(420px,95vw);padding:24px}
  .grid{grid-template-columns:1fr}
  .stats section:last-child{grid-column:auto}
  .segments button{font-size:13px}
- #scope{width:100%;flex-wrap:nowrap}
- #zone{flex:1}
- #age{width:42%}
 }
 #map{isolation:isolate}
 .pin:focus-visible{z-index:25!important}
@@ -149,7 +145,6 @@ article [aria-pressed=true]{background:var(--blue)}
 #back{z-index:26}
 @media(max-width:600px){
  nav a[aria-current]{font-size:13px}
- #scope select{max-width:49%}
 }
 #basic select,#filters select{min-width:0}
 #basic label,#filters label{overflow:hidden}
@@ -173,7 +168,7 @@ article [aria-pressed=true]{background:var(--blue)}
  #map{height:clamp(440px,62vh,760px)}
  #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px;align-items:start}
  #list>:not(article){grid-column:1/-1}
- #basic{max-width:760px}
+ 
  article{grid-template-columns:84px 1fr 150px;height:100%}
 }
 
@@ -494,13 +489,53 @@ body:has(dialog[open]){overflow:hidden}
 .timeForm label:last-of-type{flex-basis:100%}
 .timeForm input{width:100%;min-width:0;box-sizing:border-box}
 .timeForm small{flex-basis:100%}
-/* Dirección: Hoy, Semana o Mes, siempre arriba */
-.switch.spans{margin:0}
-.period b{min-width:104px;text-align:center}
-@media(max-width:600px){
- .switch.spans{width:100%}
- .spans+.period{width:100%;justify-content:space-between}
+/* Arriba, en todas las pantallas: Día, Semana o Mes y mini calendario */
+.when{display:grid;gap:10px}
+.spans{display:flex;align-items:center;gap:8px}
+.spans .switch{display:flex;flex:1;margin:0}
+.spans .switch button{flex:1}
+#week #now{border:var(--line);border-radius:40px;background:white;color:var(--red);padding:0 16px}
+#scope{display:flex;gap:10px}
+#scope:empty,.seeing:empty{display:none}
+#scope select{flex:1;border-radius:40px}
+#scope select:first-child{flex:1.4}
+.seeing{margin:0;display:flex;flex-wrap:wrap;align-items:center;align-content:start;gap:4px 12px}
+.seeing b{font:600 26px/1.1 "Barlow Condensed","Arial Narrow",Impact,sans-serif;letter-spacing:-.02em;color:#111318;width:100%}
+.seeing b:first-letter{text-transform:uppercase}
+.mini{border:var(--line);border-radius:18px;padding:4px 8px}
+.mini .period{border:0;justify-content:space-between}
+#fold{flex:1;min-width:0;border-radius:12px;font-size:16px}
+#fold b:after{content:'';display:inline-block;width:7px;height:7px;margin:0 0 3px 9px;border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg}
+.open #fold b:after{rotate:225deg;margin-bottom:-1px}
+.bare .mini{border-radius:40px;padding:0 4px}
+.mhead,.mrow{display:grid;grid-template-columns:repeat(7,1fr)}
+.mhead b{text-align:center;font-size:12px;color:#62656d;padding:2px 0 4px}
+.mrow{margin-bottom:2px}
+.mrow button{border:0;border-radius:0;background:none;padding:0;min-width:0;min-height:40px;font-size:15px;font-weight:500;color:#8b8e96;font-variant-numeric:tabular-nums}
+.mrow .has{color:#111318;font-weight:700}
+.mrow .out{opacity:.5}
+.mrow .on{background:#fdeae9}
+.mrow .on.has{color:#a8160f}
+.mrow .on:first-child{border-radius:12px 0 0 12px}
+.mrow .on:last-child{border-radius:0 12px 12px 0}
+.s-day .mrow .on{background:var(--red);color:white;border-radius:12px;opacity:1}
+.mrow .today{box-shadow:inset 0 0 0 2px var(--blue);border-radius:12px}
+@media(hover:hover){.mrow button:hover{background:var(--gray);color:var(--red)}.s-day .mrow .on:hover{background:var(--red);color:white}.s-week .mrow:hover button{background:#fdeae9}}
+@media(max-width:759px){
+ .mini:not(.open) .mrow:not(.cur),.mini.s-month:not(.open) .mgrid,.seeing:not(:has(button)),.seeing b{display:none}
 }
+@media(min-width:760px){
+ .when:not(.bare){grid-template:auto auto 1fr/264px minmax(0,1fr);gap:12px 32px}
+ .when:not(.bare) .mini{grid-row:1/4}
+ .when.bare{display:flex;flex-wrap:wrap}
+ .spans .switch,.spans .switch button{flex:none}
+ #scope select,#scope select:first-child{flex:none;width:auto}
+ #fold{pointer-events:none}
+ #fold b:after{content:none}
+ .mrow button{min-height:28px;font-size:14px}
+ .mini .period button{min-height:38px}
+}
+@media(min-width:760px) and (pointer:coarse){.mrow button{min-height:38px}}
 @media(min-width:760px){
  .single .calHead,.single .calWeek{grid-template-columns:repeat(5,minmax(0,.8fr)) repeat(2,minmax(0,2fr))}
 }
