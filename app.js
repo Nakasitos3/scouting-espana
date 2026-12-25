@@ -379,13 +379,15 @@ function home(){
   const bar=n=>'<div class="track"><i style="width:'+n+'%"></i></div>';
   const line=(name,n)=>'<div class="row between">'+name+'<b>'+fmt(n)+'</b></div>';
   const panel=(name,body,i)=>'<section style="animation-delay:'+i*65+'ms"><h2>'+name+'</h2>'+body+'</section>';
+  const list=divisions(rows,selected?z:'',age);
   const next=selected&&!total&&ordered.find(w=>w>start&&weeks.get(w).some(eligible));
   $('view').innerHTML=
-    '<div id="map"><canvas></canvas><div id="pins"></div><div id="tip" hidden></div>'+(selected?'<button id="back">Volver a España</button>':'')+'</div>'+
+    list.pick+'<div id="map"><canvas></canvas><div id="pins"></div><div id="tip" hidden></div>'+(selected?'<button id="back">Volver a España</button>':'')+'</div>'+
     (selected&&!total?'<div class="row">'+('Sin partidos cargados esta semana '+(next?'<button id="later">Próxima semana con partidos · '+pretty(next)+'</button>':'Sin próximas fechas cargadas'))+'</div>':'')+
-    '<small>'+(selected?'':'Elige una zona para acercarte. ')+'Cada bloque es un campo o club. Su posición dentro de la zona es orientativa.</small>'+
+    '<p class="legend mapKey">'+(selected?myAges().map(e=>'<span class="ramp '+tone({e,c:''})+'"><i class="t2"></i>'+e+'</span>').join('')+'<span class="taken">Techo rojo: ya va alguien</span>':'')+'<small>'+(selected?'Cada torre es un campo o club: más alta, más partidos. Púlsala para ver de qué división son. Su posición es orientativa.':'Elige una comunidad para ver sus campos y divisiones.')+'</small></p>'+
     '<div class="headline"><strong id="total">'+fmt(total)+'</strong> partidos · '+fmt(taken.length)+' con scouter · '+fmt(total-taken.length)+' sin scouter</div>'+
     (!total?'<p>Cambia de semana o de filtro para ver partidos.</p>':'')+
+    list.html+
     '<details><summary>Más datos</summary><div class="grid stats">'+
     panel('Cobertura','<strong>'+fmt(taken.length)+' / '+fmt(total)+'</strong><p>Con scouter</p>'+bar(100*taken.length/(total||1)),0)+
     panel('Por día','<div class="days">'+days.map((n,i)=>'<div>'+fmt(n)+'<i style="height:'+80*n/Math.max(1,...days)+'px"></i>'+'LMXJVSD'[i]+'</div>').join('')+'</div>',1)+
@@ -411,7 +413,10 @@ function home(){
     if(f<1)requestAnimationFrame(count);
   }
   if(!reduced.matches)requestAnimationFrame(count);
-  dispose=drawMap(selected?z:'',rows,ranking,choose,q=>{filters={z,e:age,q};go('partidos')});
+  dispose=drawMap(selected?z:'',rows,ranking,choose,q=>{filters={z,e:age,q};go('partidos')},focus==='*'?'':focus);
+  if($('pickLeague'))$('pickLeague').onchange=e=>{focus=e.target.value;refresh(true)};
+  $('view').querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>{focus=focus===b.dataset.focus?'*':b.dataset.focus;refresh(true)});
+  $('view').querySelectorAll('[data-find]').forEach(b=>b.onclick=()=>{filters={z,e:age,q:b.dataset.find};go('partidos')});
 }
 const columns='Zona|Edad|Sexo|Competición|Grupo|Jornada|Fecha|Hora|Local|Visitante|Campo'.split('|');
 function splitRow(line,sep){
@@ -659,7 +664,7 @@ function clearScreen(){
   pending.clear();user=null;profile={};deferred=false;draft='';
   assignments=[];weekNotes=[];weekly=[];people=[];scouts=[];manual=[];lots=[];
   filters={};start=today();indexWeeks();ownRows=[];
-  resetCalendar();month='';picked='';league='';
+  resetCalendar();month='';picked='';league='';region='';focus='';
   recent=null;opened='';newest=0;board='calendar';$('detail').replaceChildren();
   $('delivery')?.remove();
   $('question').onclose=null;
@@ -818,10 +823,53 @@ const tiers=[1,1,2,2,3,4,5,6,6];
 const tone=m=>({Juvenil:'juv',Cadete:'cad',Infantil:'inf'})[m.e]+' t'+tiers[level(m)];
 const rank=m=>ages.indexOf(m.e)*100+level(m)*10+(m.s==='F'?5:0);
 const legend=extra=>'<p class="legend">'+myAges().map(e=>'<span class="ramp '+tone({e,c:''})+'"><i class="t1"></i><i class="t2"></i><i class="t3"></i><i class="t4"></i><i class="t5"></i>'+e+'</span>').join('')+extra+'</p>';
+// Divisiones que existen aunque aún no tengan calendario (estructura.js).
+const structure=window.ESTRUCTURA||[];
+let region='';
+let loadedFrom=null,loadedSet;
+function loadedLeagues(){ // se calcula una vez por carga: son miles de partidos
+  if(loadedFrom!==all){
+    loadedFrom=all;
+    loadedSet=new Set([...new Set(all.map(m=>[m.z,m.e,m.s,m.c].join('|')))].map(norm));
+  }
+  return loadedSet;
+}
+const leagueName=(c,e)=>c+(norm(c).includes(norm(e).slice(0,5))?'':' '+e.toLowerCase());
+const pendingIn=(name,age,has)=>structure.filter(x=>x.z===name&&(!age||x.e===age)&&!has(x)).map(x=>({
+  key:['pendiente',x.e,x.s,x.c,x.z].join('|'),pending:true,games:[],taken:0,groups:x.grupos||[],missing:x.faltan,season:x.temporada,
+  name:leagueName(x.c,x.e)+(x.s==='F'&&!/femen/i.test(x.c)?' femenino':''),age:x.e,
+  rank:ages.indexOf(x.e)*100+x.nivel*10+(x.s==='F'?70:0),tone:({Juvenil:'juv',Cadete:'cad',Infantil:'inf'})[x.e]+' t'+Math.min(6,x.nivel)}));
+function pendingRow(g,open,data){
+  const n=g.groups.length;
+  return '<button class="leagueRow pending '+g.tone+'" '+data+' aria-expanded="'+open+'"><i class="swatch"></i><span><b>'+esc(g.name)+'</b><small>Sin calendario todavía'+(g.season==='2026-27'?'':' · Según la temporada '+esc(g.season))+'</small></span><span>'+(n?fmt(n)+(n===1?' grupo':' grupos'):'Grupos por confirmar')+'</span></button>'+
+    (open?'<div class="leagueGames">'+(n?'<div class="groups">'+g.groups.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>':'')+(g.missing?'<p>Puede faltar algún grupo por confirmar.</p>':'')+'<p>Los partidos saldrán aquí en cuanto se cargue su calendario.</p></div>':'');
+}
+// Bajo el mapa: qué se juega esa semana, por categoría y división.
+let focus='';
+function divisions(rows,z,age){
+  const list=[...leaguesOf(rows,m=>assigned(m).length),...(z?pendingIn(z,age,x=>loadedLeagues().has(norm([x.z,x.e,x.s,x.c].join('|')))).filter(g=>myAges().includes(g.age)):[])].sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'es'));
+  // Con muchos partidos se empieza por la división más importante: todas a la vez no se entienden.
+  const played=list.filter(g=>!g.pending);
+  if(focus!=='*'&&!list.some(g=>g.key===focus))focus='';
+  if(!focus&&z&&rows.length>60)focus=played[0].key;
+  if(!list.length)return {html:'',pick:''};
+  const pick=!z||!played.length?'':'<label class="pickLeague">Ver en el mapa<select id="pickLeague"><option value="*">Todas las divisiones</option>'+[...groupBy(played,g=>g.age)].map(([e,own])=>'<optgroup label="'+e+'">'+own.map(g=>'<option value="'+esc(g.key)+'"'+(g.key===focus?' selected':'')+'>'+esc(g.name)+' ('+g.games.length+')</option>').join('')+'</optgroup>').join('')+'</select></label>';
+  return {pick,html:'<section id="divisions"><h3>Partidos por división</h3><p>'+(z?'Pulsa una división para verla sola en el mapa y abrir sus partidos.':'Pulsa una división para abrir sus partidos.')+'</p>'+
+    list.map((g,i)=>{
+      const open=g.key===focus,data='data-focus="'+esc(g.key)+'"',head=i&&list[i-1].age===g.age?'':'<h4 class="ageHead '+g.tone.split(' ')[0]+'">'+g.age+'</h4>';
+      if(g.pending)return head+pendingRow(g,open,data);
+      const parts=open?[...groupBy(g.games,m=>m.g)].sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true})):[];
+      return head+'<button class="leagueRow '+g.tone+'" '+data+' aria-expanded="'+open+'"><i class="swatch"></i><span><b>'+esc(g.name)+'</b>'+(z&&g.place===z?'':'<small>'+esc(g.place==='España'?'Toda España':g.place)+'</small>')+'</span><span>'+(g.taken?'<em>'+g.taken+' con scouter</em> ':'')+fmt(g.games.length)+(g.games.length===1?' partido':' partidos')+'</span></button>'+
+        (open?'<div class="leagueGames">'+parts.map(([name,games])=>'<h4>'+esc(name)+'</h4><div class="areas">'+games.sort((a,b)=>a.d.localeCompare(b.d)||(a.h||'99').localeCompare(b.h||'99')).map(m=>{
+          const who=assigned(m);
+          return '<button class="game '+tone(m)+(who.length?'':' free')+'" data-find="'+esc(m.l)+'"><small>'+esc(pretty(m.d))+' · '+esc(m.h||'Sin hora')+'</small>'+versus(m)+(who.length?'<em>Con scouter</em>':'')+'</button>';
+        }).join('')+'</div>').join('')+'</div>':'');
+    }).join('')+'</section>'};
+}
 function leaguesOf(list,count){
   return [...groupBy(list,leagueKey)].map(([key,games])=>{
     const m=games[0];
-    return {key,games,taken:games.filter(count).length,name:m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()),place:national(m)?'España':m.z,rank:rank(m),age:m.e,tone:tone(m)};
+    return {key,games,taken:games.filter(count).length,name:leagueName(m.c,m.e),place:national(m)?'España':m.z,rank:rank(m),age:m.e,tone:tone(m)};
   }).sort((a,b)=>a.rank-b.rank||a.key.localeCompare(b.key,'es'));
 }
 const byId=new Map(original.map(m=>[m.id,m]));
@@ -926,14 +974,25 @@ function direction(){
         shown.map((g,i)=>(i&&shown[i-1].age===g.age?'':'<small class="ageName '+g.tone.split(' ')[0]+'">'+g.age+'</small>')+'<button class="league-chip '+g.tone+(g.taken?' taken':'')+'" data-day="'+d+'" data-league="'+esc(g.key)+'" title="'+esc(g.name+' · '+g.place)+'"><span>'+esc(g.name)+'</span><b>'+(g.taken?g.taken+'/':'')+g.games.length+'</b></button>').join('')+
         (groups.length>shown.length?'<button class="more" data-day="'+d+'">'+(groups.length-shown.length)+(groups.length-shown.length===1?' liga más':' ligas más')+'</button>':'')};
     };
+    const has2=x=>loadedLeagues().has(norm([x.z,x.e,x.s,x.c].join('|')));
     const panel=d=>{
-      const list=byDay.get(d)||[],groups=leaguesOf(list,has);
+      const list=byDay.get(d)||[],leagues=leaguesOf(list,has);
+      const row=g=>{
+        if(g.pending)return pendingRow(g,g.key===league,'data-day="'+d+'" data-league="'+esc(g.key)+'"');
+        const open=g.key===league,parts=[...groupBy(g.games,m=>m.g)].sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true}));
+        return '<button class="leagueRow '+g.tone+(g.taken?' taken':'')+'" data-day="'+d+'" data-league="'+esc(g.key)+'" aria-expanded="'+open+'"><i class="swatch"></i><span><b>'+esc(g.name)+'</b></span><span>'+(g.taken?'<em>'+g.taken+' con scouter</em> ':'')+fmt(g.games.length)+(g.games.length===1?' partido':' partidos')+'</span></button>'+
+          (open?'<div class="leagueGames">'+parts.map(([name,games])=>(parts.length>1?'<h4>'+esc(name)+'</h4>':'')+'<div class="areas">'+games.map(m=>chip(m)).join('')+'</div>').join('')+'</div>':'');
+      };
+      const places=[...(leagues.some(g=>g.place==='España')?['España']:[]),...area].map(name=>{
+        const own=leagues.filter(g=>g.place===name),rest=name==='España'?[]:pendingIn(name,age,has2);
+        return {name,rows:[...own,...rest].sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'es')),games:own.reduce((n,g)=>n+g.games.length,0),taken:own.reduce((n,g)=>n+g.taken,0)};
+      }).sort((a,b)=>!!b.games-!!a.games); // primero las que juegan ese día
       return '<section id="dayList"><div class="row between"><h3>'+esc(pretty(d))+'<small>'+fmt(list.length)+' partidos · '+fmt(list.filter(has).length)+' con scouter</small></h3><button id="closeDay">Cerrar día</button></div>'+
-        (groups.map((g,i)=>{
-          const open=g.key===league||groups.length===1,parts=[...groupBy(g.games,m=>m.g)].sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true}));
-          return (i&&groups[i-1].age===g.age?'':'<h4 class="ageHead '+g.tone.split(' ')[0]+'">'+g.age+'<small>'+fmt(groups.filter(x=>x.age===g.age).reduce((n,x)=>n+x.games.length,0))+' partidos</small></h4>')+'<button class="leagueRow '+g.tone+(g.taken?' taken':'')+'" data-day="'+d+'" data-league="'+esc(g.key)+'" aria-expanded="'+open+'"><i class="swatch"></i><span><b>'+esc(g.name)+'</b><small>'+esc(g.place)+'</small></span><span>'+(g.taken?'<em>'+g.taken+' con scouter</em> ':'')+fmt(g.games.length)+(g.games.length===1?' partido':' partidos')+'</span></button>'+
-            (open?'<div class="leagueGames">'+parts.map(([name,games])=>(parts.length>1?'<h4>'+esc(name)+'</h4>':'')+'<div class="areas">'+games.map(m=>chip(m)).join('')+'</div>').join('')+'</div>':'');
-        }).join('')||'<p>No hay partidos en el calendario este día.</p>')+'</section>';
+        places.map(({name,rows,games,taken})=>{
+          const open=region===name||places.length===1,label=name==='España'?'Toda España':name;
+          return '<button class="zoneRow'+(games?'':' quiet')+'" data-day="'+d+'" data-region="'+esc(name)+'" aria-expanded="'+open+'"><b>'+esc(label)+'</b><span>'+(taken?'<em>'+taken+' con scouter</em> ':'')+(games?fmt(games)+(games===1?' partido':' partidos'):rows.length?fmt(rows.length)+(rows.length===1?' división':' divisiones')+' · Sin calendario':'Divisiones por confirmar')+'</span></button>'+
+            (open?'<div class="zoneBody">'+(rows.map((g,i)=>(i&&rows[i-1].age===g.age?'':'<h4 class="ageHead '+g.tone.split(' ')[0]+'">'+g.age+'</h4>')+row(g)).join('')||'<p>Aún no hemos confirmado sus divisiones.</p>')+'</div>':'');
+        }).join('')+'</section>';
     };
     body=legend('<span class="taken">Con scouter</span><small>Más intenso, más importante</small>')+calendarGrid(month,cell,panel)+
       (rows.length?'':'<p>No hay partidos cargados este mes'+(z||age?' con este filtro':'')+'.</p>');
@@ -984,10 +1043,13 @@ function direction(){
     if(b.matches('.num')&&same)picked='';
     else{
       picked=b.dataset.day;
-      league=b.matches('.leagueRow')&&b.getAttribute('aria-expanded')==='true'?'':key;
+      const shut=b.getAttribute('aria-expanded')==='true';
+      league=b.matches('.leagueRow')&&shut?'':key;
+      if(b.matches('.zoneRow'))region=shut?'':b.dataset.region;
+      else if(!b.matches('.leagueRow'))region=key.split('|').pop()||'';
     }
     refresh(true);
-    if(!b.matches('.leagueRow'))(key&&$('dayList')?.querySelector('[aria-expanded=true]')||$('dayList'))?.scrollIntoView({block:key?'start':'nearest',behavior:reduced.matches?'auto':'smooth'});
+    if(!b.matches('.leagueRow,.zoneRow'))(key&&$('dayList')?.querySelector('.leagueRow[aria-expanded=true]')||$('dayList'))?.scrollIntoView({block:key?'start':'nearest',behavior:reduced.matches?'auto':'smooth'});
   });
   $('view').querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>{filters={z:b.dataset.zone,e:age};go('partidos')});
   $('view').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{

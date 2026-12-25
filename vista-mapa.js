@@ -28,9 +28,9 @@ function layout(region,rows){
   const groups=new Map();
   for(const m of rows){
     const name=m.p||m.l;
-    if(!groups.has(name))groups.set(name,{name,n:0,red:false});
+    if(!groups.has(name))groups.set(name,{name,n:0,red:false,games:[]});
     const group=groups.get(name);
-    group.n++;group.red ||= assigned(m).length>0;
+    group.n++;group.games.push(m);group.red ||= assigned(m).length>0;
   }
   const items=[...groups.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name)).slice(0,400);
   if(!items.length)return [];
@@ -52,7 +52,9 @@ function layout(region,rows){
   slots=slots.map((slot,i)=>[mix(i),slot]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
   return items.map((item,i)=>({...item,...slots[i]})).sort((a,b)=>a.v-b.v);
 }
-function drawMap(zone,rows,ranking,choose,open){
+// Cada categoría con su tono: cara izquierda, derecha y techo.
+const blockTones={Juvenil:['#0c2890','#1238c8','#7f95e6'],Cadete:['#6e4800','#a96f00','#e0b05a'],Infantil:['#005c41','#007d58','#69bfa3']};
+function drawMap(zone,rows,ranking,choose,open,focus){
   const data=window.MAPA.zonas;
   if(!terrain.size){
     prepare('',window.MAPA.vecinos,14);
@@ -61,6 +63,12 @@ function drawMap(zone,rows,ranking,choose,open){
   const canvas=document.querySelector('#map canvas'),ctx=canvas.getContext('2d');
   const tip=$('tip'),pins=$('pins'),region=terrain.get(zone);
   const blocks=zone?layout(region,rows):[];
+  for(const block of blocks){ // con una división abierta, solo se levantan sus campos
+    const shown=focus?block.games.filter(m=>leagueKey(m)===focus):block.games;
+    block.shown=shown;
+    block.red=shown.some(m=>assigned(m).length>0);
+    block.parts=Object.keys(blockTones).map(e=>[e,shown.filter(m=>m.e===e).length]).filter(x=>x[1]);
+  }
   if(region&&!region.fine){ // retícula más fina para la zona ampliada
     const step=Math.max(.35,Math.max(region.w,region.h)/62);
     region.fine=[];
@@ -175,9 +183,9 @@ function drawMap(zone,rows,ranking,choose,open){
       ctx.fillStyle='#8091b0';ctx.fill(path);ctx.restore();
       ctx.fillStyle=intensity?'#ac302c':'#526891';
       ctx.fill(walls);
-      ctx.fillStyle=intensity?'hsl(3 82% '+(94-44*intensity)+'%)':'#e7ebf4';
+      ctx.fillStyle=zone?'#fbeceb':intensity?'hsl(3 82% '+(94-44*intensity)+'%)':'#e7ebf4';
       ctx.fill(path);ctx.strokeStyle='#fff';ctx.stroke(path);
-      ctx.fillStyle=intensity?'#80101966':'#001a7050';
+      ctx.fillStyle=zone?'#a0231930':intensity?'#80101966':'#001a7050';
       ctx.beginPath();
       const radius=clamp(scale*2,.75,1.8);
       for(const [u,v] of zone?r.fine:r.points){
@@ -193,15 +201,24 @@ function drawMap(zone,rows,ranking,choose,open){
       ctx.beginPath();for(const p of points)ctx.lineTo(...p);
       ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#11131822';ctx.stroke();
     }
-    const max=Math.max(1,...blocks.map(b=>b.n));
+    const max=Math.max(1,...blocks.map(b=>b.shown.length));
     for(const block of blocks.sort((a,b)=>depth(a.u,a.v)-depth(b.u,b.v))){
-      const {u,v,red,n,step}=block;
+      const {u,v,red,shown,parts,step}=block;
       const [a,b]=project(u,v,lift(zone));
       const s=Math.min(21,step*scale*.33),d=s*.5;
-      const top=b-height*(.02+.2*n/max);
-      face(red?'#a02319':'#dbdee5',[a-s,top],[a,top+d],[a,b+d],[a-s,b]);
-      face(red?'#e2231a':'#b9bec9',[a,top+d],[a+s,top],[a+s,b],[a,b+d]);
-      face(red?'#fa6755':'#fff',[a-s,top],[a,top-d],[a+s,top],[a,top+d]);
+      if(!shown.length){
+        face('#e4d3d2',[a-s,b],[a,b-d],[a+s,b],[a,b+d]);
+        continue;
+      }
+      const high=height*(.02+.2*shown.length/max),top=b-high;
+      let base=b,roof;
+      for(const [e,k] of parts){
+        const next=base-high*k/shown.length,[left,right,light]=blockTones[e];
+        face(left,[a-s,next],[a,next+d],[a,base+d],[a-s,base]);
+        face(right,[a,next+d],[a+s,next],[a+s,base],[a,base+d]);
+        base=next;roof=light;
+      }
+      face(red?'#e2231a':roof,[a-s,top],[a,top-d],[a+s,top],[a,top+d]);
       hits.push({a,b,s,d,top,block});
     }
     if(!zone)labels(project);
@@ -221,9 +238,13 @@ function drawMap(zone,rows,ranking,choose,open){
     const hit=hits.findLast(({a,b,s,d,top})=>Math.abs(a-x)<=Math.max(7,s)&&y>=top-d&&y<=b+d);
     tip.hidden=!hit;
     if(!hit)return;
-    const {name,n}=hit.block;
-    tip.innerHTML=esc(teamName(name))+' · '+fmt(n)+(n===1?' partido':' partidos')+' <button class="primary">Ver partidos</button>';
-    tip.querySelector('button').onclick=()=>open(name);
+    const {name,shown}=hit.block;
+    const list=[...shown].sort((a,b)=>rank(a)-rank(b)||a.d.localeCompare(b.d)||(a.h||'99').localeCompare(b.h||'99'));
+    tip.innerHTML='<div class="row between"><b>'+esc(teamName(name))+'</b><button aria-label="Cerrar">×</button></div><div class="tipList">'+
+      list.map(m=>'<p><span class="badge '+tone(m)+'">'+esc(leagueName(m.c,m.e))+'</span><small>'+esc(m.g)+' · '+esc(pretty(m.d))+' · '+esc(m.h||'Sin hora')+'</small>'+versus(m)+(assigned(m).length?' <em>Con scouter</em>':'')+'</p>').join('')+
+      '</div><button class="primary">Ver en Partidos</button>';
+    tip.querySelector('.primary').onclick=()=>open(name);
+    tip.querySelector('[aria-label=Cerrar]').onclick=()=>tip.hidden=true;
   }
   const controls=document.createElement('div');
   controls.className='mapTools';

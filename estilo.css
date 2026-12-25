@@ -423,3 +423,39 @@ article .directions{display:flex;width:max-content}
 .news>button small{display:block;font-weight:400}
 .news p{margin:8px 0 0}
 @media(min-width:760px){#tabs .count{top:-3px;left:auto;right:4px;box-shadow:0 0 0 2px white}}
+
+/* El día, por comunidades */
+.zoneRow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;text-align:left;border:0;border-top:var(--line);border-radius:0;padding:12px 4px;background:none;font-weight:500;font-size:14px}
+.zoneRow b{font:700 24px/1.1 "Barlow Condensed","Arial Narrow",Impact,sans-serif}
+.zoneRow span{color:#62656d;text-align:right}
+.zoneRow span:after{content:'+';display:inline-block;width:22px;font-weight:700;color:var(--red)}
+.zoneRow[aria-expanded=true] span:after{content:'–'}
+.zoneRow em{font-style:normal;font-weight:700;color:var(--red)}
+.zoneRow.quiet b{color:#62656d}
+.zoneBody{padding:0 0 20px}
+.zoneBody .ageHead{margin-top:12px!important;font-size:20px;padding:7px 14px}
+.leagueRow.pending b{font-weight:600}
+.leagueRow.pending .swatch{background:none;border:2px solid var(--fill)}
+.groups{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.groups span{border:var(--line);border-radius:10px;padding:6px 12px;font-size:14px}
+@media(min-width:760px){.zoneBody{padding-left:18px}}
+
+/* Mapa: divisiones a la vista */
+.mapKey{margin-top:10px}
+.mapKey small{display:block!important;flex-basis:100%}
+.mapKey .ramp i.t2,.mapKey .ramp i.t2:first-child{width:16px;height:16px;border-radius:4px;margin-right:7px}
+#divisions{margin:22px 0}
+#tip{max-height:78%;overflow:auto;text-align:left}
+#tip .row{margin:0}
+#tip .row button{width:40px;height:40px;padding:0;font-size:22px}
+#tip p{margin:8px 0;padding-top:8px;border-top:var(--line);font-size:15px}
+#tip p small{display:block;margin:4px 0 2px}
+#tip em{font-style:normal;font-weight:700;color:var(--red)}
+@media(min-width:760px){#tip{right:auto;width:400px}}
+
+.pickLeague{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:600;margin:4px 0 8px}
+.pickLeague select{font-weight:600;max-width:100%}
+.pickLeague{flex-wrap:nowrap;color:#111318}
+.pickLeague select{width:auto;flex:0 1 420px;min-width:0}
+#tip p{color:#111318}
+#tip p small{color:#62656d}
