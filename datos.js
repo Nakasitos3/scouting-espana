@@ -83,6 +83,8 @@ async function iniciar(){
       if(hasNote) batch.delete(ref('notas',id));
       return batch.commit();
     },
+    setTime:(m,data)=>F.setDoc(ref('horarios',encodeURIComponent(m.id)),{...data,partido:m.id,z:m.z,uid:auth.currentUser.uid,creado:F.serverTimestamp()}),
+    clearTime:m=>F.deleteDoc(ref('horarios',encodeURIComponent(m.id))),
     async upload(rows){
       for(let i=0;i<rows.length;i+=300){
         const filas=rows.slice(i,i+300).map(({id,...row})=>row);
@@ -103,7 +105,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=22';
+  script.src='app.js?v=23';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }

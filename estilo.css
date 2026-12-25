@@ -487,3 +487,10 @@ body:has(dialog[open]){overflow:hidden}
 .team{white-space:nowrap}
 /* Ventanas estrechas: el menú con seis botones no cabía */
 @media(min-width:601px) and (max-width:759px){nav:not(:empty){max-width:98vw;gap:2px}nav a{padding:0 7px;gap:4px;font-size:13px}nav a svg{width:16px}}
+
+.timeForm{margin-top:8px}
+.timeForm>div{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.timeForm label{flex:1 1 130px;min-width:0}
+.timeForm label:last-of-type{flex-basis:100%}
+.timeForm input{width:100%;min-width:0;box-sizing:border-box}
+.timeForm small{flex-basis:100%}

@@ -84,6 +84,7 @@ let ordered,previous=-1,dispose=()=>{},camera=null;
 // División de Honor: el PDF oficial no trae horas y pone casi todo en domingo. Si una fila cargada
 // es uno de esos partidos, no se añade otro: solo se le cambian el día y la hora.
 let honor,dated=new Map(); // dated: esos partidos ya con su día y hora
+let hours=new Map(); // día, hora y campo puestos por el scouter
 const isHonor=m=>m.c==='División de Honor Juvenil'&&!m.id.startsWith('manual:');
 function indexWeeks(){
   if(!honor){honor=new Map();original.forEach((m,i)=>{if(isHonor(m))honor.set(key(m),i)})}
@@ -97,6 +98,12 @@ function indexWeeks(){
     if(i!==undefined)dated.set(all[i].id,all[i]);
   }
   all=all.concat(extra);
+  if(hours.size)all.forEach((m,i)=>{
+    const o=hours.get(m.id);
+    if(!o)return;
+    all[i]={...m,d:o.d,h:o.h||m.h,p:o.p||m.p,byHand:true};
+    dated.set(m.id,all[i]);
+  });
   weeks.clear();
   const z=myZones(),e=myAges();
   for(const m of all){
@@ -225,6 +232,24 @@ function results(){
   $('count').textContent=fmt(rows.length)+(rows.length===1?' partido':' partidos')+(fresh()?' · Datos del '+fresh():'')+(rows.some(fromCeroacero)?' · División de Honor y Liga Nacional: con datos de ceroacero.es':'');
   draw(rows,false);
 }
+// Donde los horarios no llegan solos (Cataluña, C. Valenciana y División de Honor) los pone el scouter.
+const timeable=m=>m.d>=localDate(new Date())&&lotsReady&&(m.c==='División de Honor Juvenil'||m.id.startsWith('manual:')&&!official.has(m.z));
+function timeForm(m){
+  const box=document.createElement('details');
+  box.className='timeForm';box.dataset.key='hora:'+m.id;
+  box.innerHTML='<summary>'+(m.byHand?'Hora y campo puestos a mano · Cambiar':'Poner hora y campo')+'</summary><div>'+
+    '<label>Día<input type="date" value="'+esc(m.d)+'"></label><label>Hora<input type="time" value="'+esc(m.h||'')+'"></label>'+
+    '<label>Campo<input type="text" maxlength="120" value="'+esc(m.p||'')+'"></label>'+
+    '<button>Guardar</button>'+(m.byHand?'<button>Quitar</button>':'')+'<small role="status">Lo verá todo el equipo.</small></div>';
+  const [d,h,p]=box.querySelectorAll('input'),[save,drop]=box.querySelectorAll('button');
+  save.onclick=()=>{
+    if(!d.value){box.querySelector('small').textContent='Pon el día del partido.';return}
+    document.activeElement.blur();
+    write(api.setTime(m,{d:d.value,h:h.value,p:p.value.trim()}),()=>notice('Hora y campo guardados.'));
+  };
+  if(drop)drop.onclick=()=>write(api.clearTime(m),()=>notice('Hora y campo quitados.'));
+  return box;
+}
 function draw(rows,agenda){
   page=Math.max(0,Math.min(page,Math.ceil(rows.length/60)-1));
   const slice=rows.slice(page*60,page*60+60);
@@ -246,6 +271,7 @@ function draw(rows,agenda){
     card.className=tone(m);
     card.innerHTML='<div><b>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(m.p||'Campo por confirmar')+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p></div><div></div>';
     const controls=card.lastElementChild;
+    if(timeable(m))card.children[1].append(timeForm(m));
     if(agenda){
       for(const x of a.filter(x=>x.who===user)){
         const box=document.createElement('div');
@@ -757,7 +783,7 @@ function clearScreen(){
   dispose();dispose=()=>{};camera=null;previous=-1;
   pending.clear();user=null;profile={};deferred=false;draft='';
   assignments=[];weekNotes=[];weekly=[];people=[];scouts=[];manual=[];lots=[];
-  filters={};start=today();indexWeeks();ownRows=[];ownFull=[];lotsReady=false;official=new Set();packs=[];tried.clear();clearTimeout(moveTimer);
+  filters={};start=today();indexWeeks();ownRows=[];ownFull=[];hours=new Map();lotsReady=false;official=new Set();packs=[];tried.clear();clearTimeout(moveTimer);
   resetCalendar();month='';picked='';league='';region='';focus='';
   recent=null;opened='';newest=0;board='calendar';$('detail').replaceChildren();
   $('delivery')?.remove();
@@ -852,6 +878,11 @@ function session(uid){
     if(!boss()&&stopRecent){stopRecent();stopRecent=null;recent=null}
     if(!first)return;
     subscriptions.push(api.own(uid,rows=>{if(token===generation)receiveOwn(rows)},()=>{}));
+    subscriptions.push(api.watch('horarios',rows=>{
+      if(token!==generation)return;
+      hours=new Map(rows.map(r=>[r.partido,r]));tried.clear();
+      indexWeeks();refresh();fixWeeks();
+    },()=>{}));
     subscriptions.push(()=>stopStaff(),()=>stopRecent?.(),api.watch('lotes',async rows=>{
       if(token!==generation)return;
       const turn=++lotTurn;
@@ -997,7 +1028,7 @@ function fixWeeks(){clearTimeout(moveTimer);moveTimer=setTimeout(moveWeeks,3000)
 async function moveWeeks(){
   const token=generation,who=user;
   if(!who||!lotsReady)return;
-  const seal='semanas:'+who,data=JSON.stringify([Object.values(sources).map(s=>s.actualizado),[...lots].sort()]);
+  const seal='semanas:'+who,data=JSON.stringify([Object.values(sources).map(s=>s.actualizado),[...lots].sort(),[...hours.values()].map(o=>o.partido+o.d).sort()]);
   let all=ownFull,every=false,done=true;
   try{
     if(boss()&&localStorage.getItem(seal)!==data){all=await api.everyone();every=true}
