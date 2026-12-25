@@ -89,6 +89,11 @@ async function iniciar(){
         await F.addDoc(col('lotes'),{filas,creado:F.serverTimestamp()});
       }
     },
+    // Primero entra el paquete nuevo y después se quita el anterior: nunca se queda sin partidos.
+    async pack(parts,old){
+      for(const text of parts)await F.addDoc(col('lotes'),{filas:[text],creado:F.serverTimestamp()});
+      await this.clear(old);
+    },
     async clear(ids){
       for(let i=0;i<ids.length;i+=400){
         const batch=F.writeBatch(db);
@@ -98,7 +103,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=21';
+  script.src='app.js?v=22';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }

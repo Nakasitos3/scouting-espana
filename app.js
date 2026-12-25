@@ -2,7 +2,12 @@
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const normed=new Map(); // se repiten mucho los mismos textos: se calculan una vez
+const norm = s => {
+  let n=normed.get(s);
+  if(n===undefined)normed.set(s,n=String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim());
+  return n;
+};
 const zones = ['Galicia','Asturias','Cantabria','País Vasco','Navarra','Castilla y León','La Rioja','Aragón','Cataluña','Extremadura','Madrid','Castilla-La Mancha','C. Valenciana','Baleares','Andalucía','Murcia','Canarias','Ceuta','Melilla'];
 const codes = 'GAL AST CAN PV NAV CYL RIO ARA CAT EXT MAD CLM CV BAL AND MUR IC CE ME'.split(' ');
 const pad = n => String(n).padStart(2,'0');
@@ -462,6 +467,23 @@ function splitRow(line,sep){
 function key(m){
   return JSON.stringify([m.z,m.e,m.s,m.c,m.g,m.j,m.l,m.v].map(norm));
 }
+// Paquete: miles de partidos comprimidos en pocos documentos. Cada trozo es 'gz1:' + base64 de un JSON
+// {zonas, actualizado, ligas:[[z,e,s,c,g]], equipos, campos, partidos:[[liga,j,d,h,local,visitante,campo]]}.
+const unpacked=new Map();
+async function unpack(text){
+  if(unpacked.has(text))return unpacked.get(text);
+  const bytes=Uint8Array.from(atob(text.slice(4)),c=>c.charCodeAt(0));
+  const x=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  const rows=x.partidos.map(([k,j,d,h,l,v,p])=>{
+    const [z,e,s,c,g]=x.ligas[k];
+    return {z,e,s,c,g,j:String(j),d,h,l:x.equipos[l],v:x.equipos[v],p:x.campos[p]||''};
+  });
+  const out={rows,zonas:x.zonas,actualizado:x.actualizado};
+  unpacked.set(text,out);
+  return out;
+}
+const isPack=r=>typeof r.filas?.[0]==='string'&&r.filas[0].startsWith('gz1:');
+let official=new Set(),packs=[]; // zonas con el calendario completo de su federación
 function parseRows(input,existing,indexed=false){
   const known=new Set(indexed?existing:existing.map(key));
   const valid=[], errors=[];
@@ -509,16 +531,17 @@ function upload(){
     <p>${columns.join(' · ')}</p>
     <p>Sexo M o F · Fecha DD/MM/AAAA · Hora HH:MM. Hora y campo pueden quedar vacíos.</p>
     <div class="row"><button id="copy">Copiar plantilla</button><span id="status" role="status"></span></div>
-    <div class="grid"><label>Archivo CSV<input type="file" id="file" accept=".csv"></label>
+    <div class="grid"><label>Archivo CSV o paquete<input type="file" id="file" accept=".csv,.json"></label>
     <label>Filas de partidos<textarea id="paste" rows="5"></textarea></label></div>
     <div id="preview"></div>
     <p class="row"><button class="primary" id="importRows">Importar filas válidas</button>
     <button id="remove">Borrar los cargados a mano</button></p>`;
   const paste=$('paste'), status=$('status'), submit=$('importRows');
   paste.value=draft;
-  let valid=[],sending=false;
+  let valid=[],sending=false,bundle=null;
 
   function preview(){
+    bundle=null;
     draft=paste.value;
     const result=parseRows(draft,all.filter(m=>m.dated||!isHonor(m)));
     valid=result.valid;
@@ -535,7 +558,18 @@ function upload(){
   $('file').onchange=async e=>{
     const file=e.target.files[0];
     if(!file) return;
-    try{const contents=await file.text();if(paste.isConnected){paste.value=contents;preview()}}
+    try{
+      const contents=await file.text();
+      if(!paste.isConnected)return;
+      if(file.name.endsWith('.json')){
+        const {paquete}=JSON.parse(contents),parts=await Promise.all(paquete.map(unpack));
+        const count=parts.reduce((n,p)=>n+p.rows.length,0),names=[...new Set(parts.flatMap(p=>p.rows.map(m=>m.z)))];
+        if(!count||names.some(z=>!zones.includes(z)))throw Error('paquete');
+        paste.value='';preview();
+        bundle=paquete;submit.disabled=sending;
+        $('preview').innerHTML='<h3>Paquete · '+fmt(count)+' partidos</h3><p>'+esc(names.join(' · '))+'</p><p>Sustituye al paquete anterior. Las asignaciones se conservan.</p>';
+      }else{paste.value=contents;preview()}
+    }
     catch{status.textContent='No se pudo leer el archivo.'}
   };
   $('copy').onclick=async()=>{
@@ -549,7 +583,11 @@ function upload(){
     }
   };
   submit.onclick=()=>{
-
+    if(bundle){
+      if(sending)return;
+      sending=true;submit.disabled=true;
+      return write(api.pack(bundle,packs).finally(()=>{sending=false}),()=>{if(paste.isConnected){filters={};draft='';go('partidos')}});
+    }
     preview();
     if(sending||!valid.length)return;
     sending=true;
@@ -566,7 +604,7 @@ function upload(){
 }
 window.onhashchange=()=>{page=0;render()};
 
-let generation=0,revision=0,subscriptions=[],weekSubscriptions=[],deferred=false;
+let generation=0,revision=0,lotTurn=0,subscriptions=[],weekSubscriptions=[],deferred=false;
 const pending=new Map();
 // Aviso flotante: se ve aunque hayas bajado o tengas abierto un partido.
 let noticeTimer;
@@ -719,7 +757,7 @@ function clearScreen(){
   dispose();dispose=()=>{};camera=null;previous=-1;
   pending.clear();user=null;profile={};deferred=false;draft='';
   assignments=[];weekNotes=[];weekly=[];people=[];scouts=[];manual=[];lots=[];
-  filters={};start=today();indexWeeks();ownRows=[];ownFull=[];lotsReady=false;tried.clear();clearTimeout(moveTimer);
+  filters={};start=today();indexWeeks();ownRows=[];ownFull=[];lotsReady=false;official=new Set();packs=[];tried.clear();clearTimeout(moveTimer);
   resetCalendar();month='';picked='';league='';region='';focus='';
   recent=null;opened='';newest=0;board='calendar';$('detail').replaceChildren();
   $('delivery')?.remove();
@@ -814,13 +852,20 @@ function session(uid){
     if(!boss()&&stopRecent){stopRecent();stopRecent=null;recent=null}
     if(!first)return;
     subscriptions.push(api.own(uid,rows=>{if(token===generation)receiveOwn(rows)},()=>{}));
-    subscriptions.push(()=>stopStaff(),()=>stopRecent?.(),api.watch('lotes',rows=>{
+    subscriptions.push(()=>stopStaff(),()=>stopRecent?.(),api.watch('lotes',async rows=>{
       if(token!==generation)return;
-      lots=rows.map(r=>r.docId);lotsReady=true;tried.clear();
-      manual=rows.flatMap(r=>r.filas).filter(m=>m&&zones.includes(m.z)&&
+      const turn=++lotTurn;
+      const opened=await Promise.all(rows.filter(isPack).flatMap(r=>r.filas).map(t=>unpack(t).catch(()=>null)));
+      if(token!==generation||turn!==lotTurn)return;
+      if(opened.includes(null))notice('No se pudieron abrir todos los partidos. Actualiza el navegador o el móvil.');
+      lots=rows.map(r=>r.docId);packs=rows.filter(isPack).map(r=>r.docId);lotsReady=!opened.includes(null);tried.clear();
+      official=new Set(opened.flatMap(x=>x?.zonas||[]));
+      const loose=rows.filter(r=>!isPack(r)).flatMap(r=>r.filas).filter(m=>m&&zones.includes(m.z)&&
         typeof m.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(m.d)&&shift(m.d,0)===m.d&&
-        [...'eschgjlvp'].every(k=>typeof m[k]==='string'))
-        .map(m=>({...m,id:'manual:'+key(m)}));
+        [...'eschgjlvp'].every(k=>typeof m[k]==='string'));
+      const byKey=new Map();
+      for(const m of loose.concat(...opened.map(x=>x?.rows||[]))){const id='manual:'+key(m);byKey.set(id,{...m,id})}
+      manual=[...byKey.values()];
       indexWeeks();refresh();fixWeeks();
     },fail));
   },fail));
@@ -872,7 +917,7 @@ function calendarGrid(m,day,panel){
 let league='';
 const national=m=>m.c==='División de Honor Juvenil';
 const leagueKey=m=>[m.e,m.s,m.c,national(m)?'España':m.z].join('|');
-const levels=[/divisi[oó]n de honor juvenil/i,/superliga/i,/nacional/i,/honor/i,/auton/i,/preferente/i,/primera/i,/segunda/i];
+const levels=[/divisi[oó]n de honor juvenil/i,/superliga/i,/nacional/i,/honor/i,/auton|interinsular/i,/preferente|regional/i,/primera|primeira|\b1ª/i,/segunda|\b2ª/i];
 const level=m=>{const i=levels.findIndex(r=>r.test(m.c));return i<0?levels.length:i};
 // Tono por categoría e intensidad por importancia: t1 es lo más importante.
 const tiers=[1,1,2,2,3,4,5,6,6];
@@ -891,7 +936,7 @@ function loadedLeagues(){ // se calcula una vez por carga: son miles de partidos
   return loadedSet;
 }
 const leagueName=(c,e)=>c+(norm(c).includes(norm(e).slice(0,5))?'':' '+e.toLowerCase());
-const pendingIn=(name,age,has)=>structure.filter(x=>x.z===name&&(!age||x.e===age)&&!has(x)).map(x=>({
+const pendingIn=(name,age,has)=>structure.filter(x=>x.z===name&&!official.has(name)&&(!age||x.e===age)&&!has(x)).map(x=>({
   key:['pendiente',x.e,x.s,x.c,x.z].join('|'),pending:true,games:[],taken:0,groups:x.grupos||[],missing:x.faltan,season:x.temporada,
   name:leagueName(x.c,x.e)+(x.s==='F'&&!/femen/i.test(x.c)?' femenino':''),age:x.e,
   rank:ages.indexOf(x.e)*100+x.nivel*10+(x.s==='F'?70:0),tone:({Juvenil:'juv',Cadete:'cad',Infantil:'inf',Alevín:'ale'})[x.e]+' t'+Math.min(6,x.nivel)}));
@@ -931,7 +976,7 @@ function leaguesOf(list,count){
 const byId=new Map(original.map(m=>[m.id,m]));
 // abre el campo en el mapa del móvil
 // La Liga Nacional Juvenil de fuera de Madrid se carga en Firebase desde ceroacero.es: se cita la fuente.
-const fromCeroacero=m=>m.dated||m.id.startsWith('manual:')&&m.c==='Liga Nacional Juvenil';
+const fromCeroacero=m=>m.dated||m.id.startsWith('manual:')&&m.c==='Liga Nacional Juvenil'&&!official.has(m.z);
 const directions=m=>m.p?'<a class="directions" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Campo de fútbol '+m.p+', '+m.z)+'">Cómo llegar</a>':'';
 const fresh=()=>{
   const d=['madrid','rfef'].map(k=>sources[k]?.actualizado).filter(Boolean).sort()[0];
