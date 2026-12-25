@@ -45,14 +45,15 @@ const myAges=()=>scope('edades',ages.slice(1));
 const teamName=value=>value===value.toUpperCase()?value.replace(/(?:[A-Z]\.){2,}|\p{L}+/gu,w=>w.includes('.')?w:w[0]+w.slice(1).toLowerCase()):value;
 // Escudo pequeño junto al nombre. Si no hay o no carga, queda solo el nombre.
 const crests=window.ESCUDOS||{madrid:{},honor:{}};
-function crest(name){
-  const own=crests.honor[name],i=crests.madrid[name];
-  const src=own?'escudos/'+own:i===undefined?'':crests.web+encodeURIComponent(crests.archivos[i]);
+const zoneCrests=new Map(); // zona -> equipo -> dirección del escudo (llega con los partidos de las federaciones)
+function crest(name,z){
+  const own=crests.honor[name],i=!z||z==='Madrid'?crests.madrid[name]:undefined;
+  const src=own?'escudos/'+own:zoneCrests.get(z)?.get(name)||(i===undefined?'':crests.web+encodeURIComponent(crests.archivos[i]));
   return src?'<img class="crest" src="'+esc(src)+'" alt="" width="20" height="20" loading="lazy" decoding="async">':'';
 }
-const teamTag=name=>{ // el escudo no se separa de la primera palabra
+const teamTag=(name,z)=>{ // el escudo no se separa de la primera palabra
   const [first,...rest]=teamName(name).split(' ');
-  return '<span class="team">'+crest(name)+esc(first)+'</span>'+(rest.length?' '+esc(rest.join(' ')):'');
+  return '<span class="team">'+crest(name,z)+esc(first)+'</span>'+(rest.length?' '+esc(rest.join(' ')):'');
 };
 document.addEventListener('error',e=>{if(e.target.className==='crest')e.target.remove()},true);
 const personName=id=>people.find(p=>p.docId===id)?.nombre||'Sin ficha';
@@ -269,7 +270,7 @@ function draw(rows,agenda){
     const card=document.createElement('article');
     card.dataset.match=m.id;
     card.className=tone(m);
-    card.innerHTML='<div><b>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(m.p||'Campo por confirmar')+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p></div><div></div>';
+    card.innerHTML='<div><b>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(venue(m))+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p></div><div></div>';
     const controls=card.lastElementChild;
     if(timeable(m))card.children[1].append(timeForm(m));
     if(agenda){
@@ -504,7 +505,12 @@ async function unpack(text){
     const [z,e,s,c,g]=x.ligas[k];
     return {z,e,s,c,g,j:String(j),d,h,l:x.equipos[l],v:x.equipos[v],p:x.campos[p]||''};
   });
-  const out={rows,zonas:x.zonas,actualizado:x.actualizado};
+  const logos=[];
+  for(const [z,teams] of Object.entries(x.escudos?.z||{}))for(const [i,[b,file]] of Object.entries(teams)){
+    const url=x.escudos.webs[b]+file;
+    if(/^(https:\/\/[a-z]+\.filesnovanet\.es\/|escudos\/[a-z0-9-]+\.png$)/.test(url))logos.push([z,x.equipos[i],url]);
+  }
+  const out={rows,logos,zonas:x.zonas,actualizado:x.actualizado};
   unpacked.set(text,out);
   return out;
 }
@@ -891,6 +897,8 @@ function session(uid){
       if(opened.includes(null))notice('No se pudieron abrir todos los partidos. Actualiza el navegador o el móvil.');
       lots=rows.map(r=>r.docId);packs=rows.filter(isPack).map(r=>r.docId);lotsReady=!opened.includes(null);tried.clear();
       official=new Set(opened.flatMap(x=>x?.zonas||[]));
+      zoneCrests.clear();
+      for(const [z,name,url] of opened.flatMap(x=>x?.logos||[]))(zoneCrests.get(z)||zoneCrests.set(z,new Map()).get(z)).set(name,url);
       const loose=rows.filter(r=>!isPack(r)).flatMap(r=>r.filas).filter(m=>m&&zones.includes(m.z)&&
         typeof m.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(m.d)&&shift(m.d,0)===m.d&&
         [...'eschgjlvp'].every(k=>typeof m[k]==='string'));
@@ -1008,6 +1016,8 @@ const byId=new Map(original.map(m=>[m.id,m]));
 // abre el campo en el mapa del móvil
 // La Liga Nacional Juvenil de fuera de Madrid se carga en Firebase desde ceroacero.es: se cita la fuente.
 const fromCeroacero=m=>m.dated||m.id.startsWith('manual:')&&m.c==='Liga Nacional Juvenil'&&!official.has(m.z);
+// En Cataluña el campo sale del calendario de la temporada: es el habitual del equipo local, no el confirmado.
+const venue=m=>!m.p?'Campo por confirmar':m.p+(m.z==='Cataluña'&&!m.byHand&&m.id.startsWith('manual:')?' (campo habitual)':'');
 const directions=m=>m.p?'<a class="directions" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Campo de fútbol '+m.p+', '+m.z)+'">Cómo llegar</a>':'';
 const fresh=()=>{
   const d=['madrid','rfef'].map(k=>sources[k]?.actualizado).filter(Boolean).sort()[0];
@@ -1079,7 +1089,7 @@ function newsBox(){
     list.slice(0,6).map(({m,isNew,text})=>'<button data-day="'+m.d+'"><b>'+esc(text)+'</b>'+versus(m)+'<small>'+esc(isNew?[pretty(m.d),m.h||'Hora por confirmar',m.p||'Campo por confirmar'].join(' · '):pretty(m.d))+'</small></button>').join('')+
     (list.length>6?'<p>Y '+(list.length-6)+' más en el calendario.</p>':'')+'</section>';
 }
-const versus=m=>teamTag(m.l)+' – '+teamTag(m.v);
+const versus=m=>teamTag(m.l,m.z)+' – '+teamTag(m.v,m.z);
 function ago(date){
   const min=Math.floor((Date.now()-date)/60000);
   if(min<1)return 'Ahora mismo';
@@ -1234,7 +1244,7 @@ function showMatch(){
   const going=id=>a.find(x=>x.who===id);
   const list=people.filter(p=>p.activo||going(p.docId)).sort((x,y)=>!!going(y.docId)-!!going(x.docId)||fitsHim(y)-fitsHim(x)||x.nombre.localeCompare(y.nombre,'es'));
   const down=$('detail').scrollTop;
-  $('detail').innerHTML='<button id="shut" aria-label="Cerrar">×</button><small>'+esc([m.z,m.e,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</small><h2>'+versus(m)+'</h2><p>'+esc(pretty(m.d))+' · '+esc(m.h||'Hora por confirmar')+'<br>'+esc(m.p||'Campo por confirmar')+'<br>'+esc([m.c,m.g,'Jornada '+m.j].join(' · '))+'</p>'+directions(m)+'<h3>'+(!ready?'Cargando…':a.length?'Quién va':'Sin scouter. ¿Quién va?')+'</h3><div class="people">'+
+  $('detail').innerHTML='<button id="shut" aria-label="Cerrar">×</button><small>'+esc([m.z,m.e,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</small><h2>'+versus(m)+'</h2><p>'+esc(pretty(m.d))+' · '+esc(m.h||'Hora por confirmar')+'<br>'+esc(venue(m))+'<br>'+esc([m.c,m.g,'Jornada '+m.j].join(' · '))+'</p>'+directions(m)+'<h3>'+(!ready?'Cargando…':a.length?'Quién va':'Sin scouter. ¿Quién va?')+'</h3><div class="people">'+
     (ready?list.map(p=>{
       const x=going(p.docId);
       return '<div class="person'+(x?' goes':'')+'"><div><b>'+esc(p.nombre)+'</b>'+(p.docId===user?' (tú)':'')+(x?.seen?' <span class="seen">Visto</span>':'')+'<small>'+esc(fitsHim(p)?(p.zonas?.join(', ')||'Toda España'):'Fuera de sus zonas o edades')+'</small>'+(x?.notes?'<p class="note">'+esc(x.notes)+'</p>':'')+'</div><button class="'+(x?'':'primary')+'" data-person="'+esc(p.docId)+'">'+(x?'Quitar':'Asignar')+'</button></div>';
