@@ -118,7 +118,6 @@ html,body{overflow-x:clip}
 #access label,#person label,.member>*{min-width:0}
 .member,#notice,dialog{overflow-wrap:anywhere}
 .member{padding:14px 0;border-bottom:var(--line)}
-#notice:not(:empty){position:sticky;top:0;background:white;color:var(--red);padding:10px;z-index:6}
 #exit span{max-width:100px;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){
  nav:not(:empty){gap:0;max-width:98vw}
@@ -459,3 +458,26 @@ article .directions{display:flex;width:max-content}
 .pickLeague select{width:auto;flex:0 1 420px;min-width:0}
 #tip p{color:#111318}
 #tip p small{color:#62656d}
+
+/* Tacto y pulsación */
+html{-webkit-text-size-adjust:100%}
+button,a,select,summary,label,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:not(:disabled):active,nav a:active,summary:active{opacity:.72}
+@media(prefers-reduced-motion:no-preference){button:not(.pin):not(:disabled):active{scale:.98}}
+@media(hover:none){
+ button:hover,nav a:hover{background:white;color:#111318}
+ nav a:hover{background:none;color:white}
+ nav a[aria-current]:hover,.primary:hover{background:var(--red);color:white}
+ .zoneRow:hover,.leagueRow:hover,.more:hover{background:none}
+ .league-chip:hover{background:var(--fill);color:var(--ink);box-shadow:none}
+ .league-chip.taken:hover{background:var(--red);color:white}
+}
+@media(min-width:760px) and (max-width:1180px),(min-width:760px) and (pointer:coarse){
+ .league-chip,.calendar .more,.calendar .num,button.more,button.num{min-height:42px}
+}
+#notice{position:fixed;inset:auto 0 calc(96px + env(safe-area-inset-bottom)) 0;margin:0 auto;width:max-content;max-width:min(92vw,460px);border:0;border-radius:14px;background:#111318;color:white;padding:14px 18px;font-weight:600;z-index:60;box-shadow:0 8px 24px #11131840}
+#notice:empty{display:none}
+#offline{margin:0;padding:12px var(--pad)}
+#detail{overscroll-behavior:contain}
+#shut{position:sticky;top:0;float:right;width:44px;height:44px;padding:0;font-size:24px;line-height:1;z-index:2}
+body:has(dialog[open]){overflow:hidden}

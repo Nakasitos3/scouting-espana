@@ -161,7 +161,8 @@ function options(values,value){
 function matches(){
   $('view').innerHTML='<div class="grid" id="basic"></div><input aria-label="Equipo o campo" placeholder="Buscar equipo o campo" type="search" id="search" value="'+esc(filters.q)+'"><details id="panel"><summary id="active"></summary><div class="grid" id="filters"></div></details><div class="row between"><span id="count"></span><button id="clear">Borrar filtros</button></div>'+legend('<small>Más intenso, más importante</small>')+'<div id="list"></div>';
   $('clear').onclick=()=>{filters={};page=0;matches()};
-  $('search').oninput=e=>{filters.q=e.target.value;page=0;results()};
+  let typing;
+  $('search').oninput=e=>{filters.q=e.target.value;page=0;clearTimeout(typing);typing=setTimeout(()=>{if($('search')===e.target)results()},140)};
   buildFilters();
   results();
 }
@@ -253,7 +254,7 @@ function draw(rows,agenda){
       }
       if(select)update();
       button.disabled=!weekReady;
-      button.onclick=()=>toggle(user);
+      button.onclick=()=>{if(settled(m.id))toggle(user)};
       function toggle(person){
         const x=current(person),keep=person!==user&&!boss();
 
@@ -541,9 +542,30 @@ window.onhashchange=()=>{page=0;render()};
 
 let generation=0,revision=0,subscriptions=[],weekSubscriptions=[],deferred=false;
 const pending=new Map();
-const notice=msg=>$('notice').textContent=msg;
+// Aviso flotante: se ve aunque hayas bajado o tengas abierto un partido.
+let noticeTimer;
+function notice(msg){
+  const el=$('notice');
+  clearTimeout(noticeTimer);
+  el.textContent=msg;
+  if(el.showPopover){
+    if(el.matches(':popover-open'))el.hidePopover();
+    if(msg)el.showPopover();
+  }
+  if(msg)noticeTimer=setTimeout(()=>notice(''),Math.max(6000,msg.length*90));
+}
+$('notice').onclick=()=>notice('');
+// Con el dedo en la pantalla no se redibuja: la pulsación se perdería.
+let touching=false,touchTimer;
+const release=()=>{clearTimeout(touchTimer);touchTimer=setTimeout(()=>{touching=false;if(deferred)refresh()},80)};
+addEventListener('pointerdown',()=>{clearTimeout(touchTimer);touching=true;touchTimer=setTimeout(release,8000)},true);
+for(const type of ['pointerup','pointercancel'])addEventListener(type,release,true);
+const network=()=>{$('offline').hidden=navigator.onLine;if(user)refresh()};
+addEventListener('online',network);addEventListener('offline',network);
+$('offline').hidden=navigator.onLine;
 function refresh(force=false){
   if(!user)return;
+  if(!force&&touching){deferred=true;return}
   if(!force&&$('search')&&document.activeElement===$('search')){
     weekly=weeks.get(start)||[];
     buildFilters();results();
@@ -582,11 +604,19 @@ function refresh(force=false){
     const field=[...document.querySelectorAll('textarea[data-note]')].find(t=>t.dataset.note===focus.dataset.note);
     if(field){field.focus({preventScroll:true});field.setSelectionRange(...caret)}
   }else if(force&&focus.id&&focus.matches('input,select,textarea'))$(focus.id)?.focus({preventScroll:true});
-  scrollTo(left,top);
+  if(scrollX!==left||scrollY!==top)scrollTo(left,top); // sin cortar el desplazamiento en marcha
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(deferred)refresh()},0));
+// Un doble toque seguido no debe apuntarte y quitarte a la vez.
+const tapped=new Map();
+function settled(id){
+  const now=Date.now(),before=tapped.get(id)||0;
+  tapped.set(id,now);
+  return now-before>700;
+}
 async function write(operation,done=()=>{}){
   const token=generation;
+  if(!navigator.onLine)notice('Sin conexión. Se guardará al volver la red; no cierres la app hasta entonces.');
   try{await operation;if(token===generation)done()}
   catch{
     if(token!==generation)return;
@@ -1056,7 +1086,7 @@ function direction(){
     opened=b.dataset.open;
     if(b.dataset.week&&b.dataset.week!==start)change(b.dataset.week);
     showMatch();
-    if(!$('detail').open)$('detail').showModal();
+    if(!$('detail').open){$('detail').showModal();$('detail').scrollTop=0}
   });
   if($('closeDay'))$('closeDay').onclick=()=>{picked='';refresh(true)};
   if($('detail').open)showMatch();
@@ -1068,14 +1098,18 @@ function showMatch(){
   const fitsHim=p=>(!p.zonas?.length||p.zonas.includes(m.z))&&(!p.edades?.length||p.edades.includes(m.e));
   const going=id=>a.find(x=>x.who===id);
   const list=people.filter(p=>p.activo||going(p.docId)).sort((x,y)=>!!going(y.docId)-!!going(x.docId)||fitsHim(y)-fitsHim(x)||x.nombre.localeCompare(y.nombre,'es'));
-  $('detail').innerHTML='<small>'+esc([m.z,m.e,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</small><h2>'+versus(m)+'</h2><p>'+esc(pretty(m.d))+' · '+esc(m.h||'Hora por confirmar')+'<br>'+esc(m.p||'Campo por confirmar')+'<br>'+esc([m.c,m.g,'Jornada '+m.j].join(' · '))+'</p>'+directions(m)+'<h3>'+(!ready?'Cargando…':a.length?'Quién va':'Sin scouter. ¿Quién va?')+'</h3><div class="people">'+
+  const down=$('detail').scrollTop;
+  $('detail').innerHTML='<button id="shut" aria-label="Cerrar">×</button><small>'+esc([m.z,m.e,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</small><h2>'+versus(m)+'</h2><p>'+esc(pretty(m.d))+' · '+esc(m.h||'Hora por confirmar')+'<br>'+esc(m.p||'Campo por confirmar')+'<br>'+esc([m.c,m.g,'Jornada '+m.j].join(' · '))+'</p>'+directions(m)+'<h3>'+(!ready?'Cargando…':a.length?'Quién va':'Sin scouter. ¿Quién va?')+'</h3><div class="people">'+
     (ready?list.map(p=>{
       const x=going(p.docId);
       return '<div class="person'+(x?' goes':'')+'"><div><b>'+esc(p.nombre)+'</b>'+(p.docId===user?' (tú)':'')+(x?.seen?' <span class="seen">Visto</span>':'')+'<small>'+esc(fitsHim(p)?(p.zonas?.join(', ')||'Toda España'):'Fuera de sus zonas o edades')+'</small>'+(x?.notes?'<p class="note">'+esc(x.notes)+'</p>':'')+'</div><button class="'+(x?'':'primary')+'" data-person="'+esc(p.docId)+'">'+(x?'Quitar':'Asignar')+'</button></div>';
-    }).join(''):'')+'</div><button id="shut">Cerrar</button>';
+    }).join(''):'')+'</div>';
+  $('detail').scrollTop=down;
   $('shut').onclick=()=>$('detail').close();
+  $('detail').onclick=e=>{if(e.target===$('detail'))$('detail').close()};
   $('detail').querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.person,x=going(id);
+    if(!settled(m.id+id))return;
     const act=()=>{
       b.disabled=true;
       const failed=()=>{if($('detail').open&&opened===m.id)showMatch()};
@@ -1088,7 +1122,6 @@ function showMatch(){
   });
 }
 setInterval(()=>{if(user&&location.hash==='#direccion'&&!document.hidden)refresh()},60000); // para que «Hace 5 min» avance
-for(const e of ['online','offline'])addEventListener(e,()=>{if(user&&location.hash==='#direccion')refresh()});
 
 function team(){
   $('view').innerHTML='<h2>Equipo</h2><button class="primary" id="add">Añadir persona</button>';

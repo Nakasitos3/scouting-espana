@@ -255,7 +255,7 @@ function drawMap(zone,rows,ranking,choose,open,focus){
     const limit=(size)=>size*(cam.zoom-.35)/2;
     cam.dx=clamp(cam.dx,-limit(width),limit(width));
     cam.dy=clamp(cam.dy,-limit(height),limit(height));
-    canvas.style.touchAction=zone||cam.zoom>1?'none':'pan-y';
+    canvas.style.touchAction=cam.zoom>1?'none':'pan-y'; // sin acercar, el dedo baja la página
     plus.disabled=cam.zoom>=6;minus.disabled=cam.zoom<=1;
     tip.hidden=true;
     if(!frame)frame=requestAnimationFrame(paint);
@@ -303,7 +303,7 @@ function drawMap(zone,rows,ranking,choose,open,focus){
       cam.angle+=angle(p)-angle(old);
       zoom(distance(p)/distance(old),(q.x+p.x)/2,(q.y+p.y)/2);
       cam.dx+=dx/2;cam.dy+=dy/2;
-    }else if(e.shiftKey||(e.buttons&2)||(e.pointerType==='touch'&&!zone&&cam.zoom===1)){
+    }else if(e.shiftKey||(e.buttons&2)||(e.pointerType==='touch'&&cam.zoom===1)){
       cam.angle+=dx*.009;
       if(e.pointerType!=='touch')cam.tilt=clamp(cam.tilt+dy*.004,.42,.95);
     }else{cam.dx+=dx;cam.dy+=dy}
