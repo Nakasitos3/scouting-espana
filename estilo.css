@@ -485,3 +485,5 @@ body:has(dialog[open]){overflow:hidden}
 /* Escudos */
 .crest{width:1.35em;height:1.35em;object-fit:contain;display:inline-block;vertical-align:-.3em;margin-right:.35em}
 .team{white-space:nowrap}
+/* Ventanas estrechas: el menú con seis botones no cabía */
+@media(min-width:601px) and (max-width:759px){nav:not(:empty){max-width:98vw;gap:2px}nav a{padding:0 7px;gap:4px;font-size:13px}nav a svg{width:16px}}
