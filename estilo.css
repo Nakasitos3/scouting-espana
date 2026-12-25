@@ -383,3 +383,30 @@ article{position:relative}
 .legend .ramp{font-weight:700}
 .legend .ramp i{width:16px;height:16px}
 article.juv,article.cad,article.inf{border-left:6px solid var(--fill);padding-left:16px}
+
+/* Cómo llegar, agenda y móvil más compacto */
+.directions{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;margin:10px 0;border:var(--line);border-radius:12px;color:var(--blue);font-weight:600;text-decoration:none}
+article .directions{display:flex;width:max-content}
+.weekName{margin:22px 0 0}
+@media(max-width:759px){
+ .figures{margin:6px 0 16px}
+ .figures>div{padding:9px 8px 9px 0;font-size:13px}
+ .figures>div+div{padding-left:12px}
+ .figures>div:nth-child(3){padding-left:0}
+ .figures strong{font-size:32px}
+ .figures strong small{font-size:19px}
+ .legend{gap:6px;font-size:13px}
+ .legend .ramp{margin-right:4px}
+ .legend .ramp i{width:8px;height:14px}
+ .legend .ramp i:nth-child(5){margin-right:5px}
+ .legend .taken{padding:3px 9px}
+ .legend small{display:none}
+ header,#week:not(:empty){padding-block:12px}
+}
+@media(max-width:759px){
+ header,header>.row{flex-wrap:nowrap}
+ header>.row{min-width:0;gap:10px}
+ header>.row small{white-space:nowrap;font-size:12.5px}
+ #identity{flex:none}
+ #identity span{max-width:76px}
+}
