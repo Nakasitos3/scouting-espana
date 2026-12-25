@@ -123,7 +123,8 @@ function render(){
 
   $('identity').innerHTML='<button id="exit"><span>'+esc(personName(user))+'</span>Salir</button>';
   $('exit').onclick=()=>leave('');
-  $('tabs').innerHTML=Object.entries(tabs).map(([k,v])=>'<a aria-label="'+v+'" href="#'+k+'" '+(route===k?'aria-current="page"':'')+'><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="'+paths[routes.indexOf(k)]+'"/></svg><span>'+v+'</span></a>').join('');
+  const fresher=news().length;
+  $('tabs').innerHTML=Object.entries(tabs).map(([k,v])=>'<a aria-label="'+v+(k==='agenda'&&fresher?' · '+fresher+(fresher===1?' novedad':' novedades'):'')+'" href="#'+k+'" '+(route===k?'aria-current="page"':'')+'><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="'+paths[routes.indexOf(k)]+'"/></svg>'+(k==='agenda'&&fresher?'<i class="count">'+fresher+'</i>':'')+'<span>'+v+'</span></a>').join('');
   weekly=weeks.get(start)||[];
   const end=shift(start,6);
   const inScope=m=>fits(m,'z')&&fits(m,'e');
@@ -259,6 +260,7 @@ function draw(rows,agenda){
         const semana=start;
         function commit(){
           if(semana!==start)return;
+          if(!x&&person===user)learn(m);
           if(x){
             const latest=assignments.find(r=>r.docId===x.docId);
             if(!latest)return refresh();
@@ -301,8 +303,13 @@ function agendaView(){
   const seen=new Set(calRows.filter(a=>a.seen).map(a=>a.id)),m0=monthOf(start);
   const byDay=groupBy([...new Set(calRows.map(a=>a.id))].map(findMatch).filter(Boolean).sort((a,b)=>(a.d+a.h).localeCompare(b.d+b.h)),m=>m.d);
   const card=m=>'<button class="game slim '+tone(m)+'" data-day="'+m.d+'">'+versus(m)+'<small>'+esc([m.h||'Sin hora',m.z].join(' · '))+(seen.has(m.id)?' · Visto ✓':'')+'</small></button>';
-  $('view').innerHTML='<h2>Mi agenda</h2>'+
+  $('view').innerHTML='<h2>Mi agenda</h2>'+newsBox()+
     calendarGrid(m0,d=>{const list=byDay.get(d)||[];return {count:list.length,hot:true,label:list.length+' partidos',html:list.map(card).join('')}})+'<h3 class="weekName">Semana del '+esc(pretty(start).split(', ')[1].replace(/ de \d{4}$/,''))+'</h3><div id="list"></div>';
+  if($('understood'))$('understood').onclick=()=>{
+    const k=known();
+    ownRows.map(findMatch).filter(Boolean).forEach(m=>k[m.id]=mark(m));
+    saveKnown(k);refresh(true);
+  };
   const toMonth=n=>change(monday(moveMonth(m0,n)+'-07'));
   const bar=$('week').querySelector('.period b');
   bar.textContent=monthName(m0);bar.title='';
@@ -651,7 +658,7 @@ function clearScreen(){
   dispose();dispose=()=>{};camera=null;previous=-1;
   pending.clear();user=null;profile={};deferred=false;draft='';
   assignments=[];weekNotes=[];weekly=[];people=[];scouts=[];manual=[];lots=[];
-  filters={};start=today();indexWeeks();
+  filters={};start=today();indexWeeks();ownRows=[];
   resetCalendar();month='';picked='';league='';
   recent=null;opened='';newest=0;board='calendar';$('detail').replaceChildren();
   $('delivery')?.remove();
@@ -745,6 +752,7 @@ function session(uid){
     },()=>{if(token===generation&&boss())notice('No se pudo cargar la actividad reciente.')});
     if(!boss()&&stopRecent){stopRecent();stopRecent=null;recent=null}
     if(!first)return;
+    subscriptions.push(api.own(uid,rows=>{if(token===generation)receiveOwn(rows)},()=>{}));
     subscriptions.push(()=>stopStaff(),()=>stopRecent?.(),api.watch('lotes',rows=>{
       if(token!==generation)return;
       lots=rows.map(r=>r.docId);
@@ -824,6 +832,40 @@ const fresh=()=>{
   return d?new Date(d.slice(0,10)+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long'}):'';
 };
 const findMatch=id=>byId.get(id)||manual.find(m=>m.id===id);
+// Avisos de Mi agenda: lo que este dispositivo aún no ha visto de mis próximos partidos.
+let ownRows=[];
+const newsKey=()=>'avisos:'+user;
+const known=()=>{try{return JSON.parse(localStorage.getItem(newsKey()))||{}}catch{return {}}};
+const saveKnown=k=>{try{localStorage.setItem(newsKey(),JSON.stringify(k))}catch{}};
+const mark=m=>[m.d,m.h||'',m.p||''];
+function learn(m){const k=known();k[m.id]=mark(m);saveKnown(k)} // lo que elijo yo no es novedad
+function receiveOwn(rows){
+  ownRows=rows.map(r=>r.partido);
+  if(ownRows.length){ // sin conexión llega vacío: no olvidar nada
+    const k=known(),mine=new Set(ownRows),gone=Object.keys(k).filter(id=>!mine.has(id));
+    if(gone.length){gone.forEach(id=>delete k[id]);saveKnown(k)}
+  }
+  refresh();
+}
+function news(){
+  const k=known(),now=localDate(new Date());
+  return ownRows.map(findMatch).filter(m=>m&&m.d>=now).map(m=>{
+    const old=k[m.id];
+    if(!old)return {m,isNew:true,text:'Nuevo partido'};
+    const [d,h,p]=old,parts=[];
+    if(d!==m.d)parts.push('Nuevo día: '+pretty(m.d));
+    if(h!==(m.h||''))parts.push(!m.h?'Hora por confirmar':h?'Nueva hora: '+m.h+' (antes '+h+')':'Ya tiene hora: '+m.h);
+    if(p!==(m.p||''))parts.push(!m.p?'Campo por confirmar':'Nuevo campo: '+m.p);
+    return parts.length?{m,text:parts.join(' · ')}:null;
+  }).filter(Boolean).sort((a,b)=>(a.m.d+a.m.h).localeCompare(b.m.d+b.m.h));
+}
+function newsBox(){
+  const list=news();
+  if(!list.length)return '';
+  return '<section class="news" aria-label="Novedades"><div class="row between"><h3>'+(list.length===1?'1 novedad':list.length+' novedades')+'</h3><button id="understood">Entendido</button></div>'+
+    list.slice(0,6).map(({m,isNew,text})=>'<button data-day="'+m.d+'"><b>'+esc(text)+'</b>'+versus(m)+'<small>'+esc(isNew?[pretty(m.d),m.h||'Hora por confirmar',m.p||'Campo por confirmar'].join(' · '):pretty(m.d))+'</small></button>').join('')+
+    (list.length>6?'<p>Y '+(list.length-6)+' más en el calendario.</p>':'')+'</section>';
+}
 const versus=m=>esc(teamName(m.l))+' – '+esc(teamName(m.v));
 function ago(date){
   const min=Math.floor((Date.now()-date)/60000);
@@ -976,6 +1018,7 @@ function showMatch(){
       b.disabled=true;
       const failed=()=>{if($('detail').open&&opened===m.id)showMatch()};
       const latest=assignments.find(r=>r.id===m.id&&r.who===id);
+      if(!x&&id===user)learn(m);
       write(x?api.remove(docKey(m.id,id),!!latest?.hasNote):api.assign(docKey(m.id,id),{partido:m.id,uid:id,semana,visto:false})).then(failed);
     };
     if(x&&(x.hasNote||x.seen))ask('Se perderán las notas y el estado de '+personName(id)+' en este partido.','Quitar',act);
