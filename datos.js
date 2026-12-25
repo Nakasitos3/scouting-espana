@@ -105,7 +105,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=24';
+  script.src='app.js?v=25';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }

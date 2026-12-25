@@ -494,3 +494,13 @@ body:has(dialog[open]){overflow:hidden}
 .timeForm label:last-of-type{flex-basis:100%}
 .timeForm input{width:100%;min-width:0;box-sizing:border-box}
 .timeForm small{flex-basis:100%}
+/* Dirección: Hoy, Semana o Mes, siempre arriba */
+.switch.spans{margin:0}
+.period b{min-width:104px;text-align:center}
+@media(max-width:600px){
+ .switch.spans{width:100%}
+ .spans+.period{width:100%;justify-content:space-between}
+}
+@media(min-width:760px){
+ .single .calHead,.single .calWeek{grid-template-columns:repeat(5,minmax(0,.8fr)) repeat(2,minmax(0,2fr))}
+}
