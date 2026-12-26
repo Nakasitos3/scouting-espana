@@ -213,7 +213,7 @@ function clubTeams(c){
   for(const t of list){
     const letter=teamLetter(t.n);
     t.label=t.e+(t.s==='F'?' femenino':'')+(letter?' '+letter:'');
-    t.extra=bases.size>1&&norm(teamBase(t.n))!==norm(c.name)?teamName(teamBase(t.n)):'';
+    t.extra=bases.size>1&&clubWords(teamBase(t.n)).key!==clubWords(c.name).key?teamName(teamBase(t.n)):''; // solo si dice algo más: patrocinador, sede…
   }
   return clubShown={club:c,rows,teams:list,sides};
 }
