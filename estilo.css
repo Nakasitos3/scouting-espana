@@ -650,6 +650,12 @@ body:has(dialog[open]){overflow:hidden}
  .wide aside h3,.wide aside p{grid-column:1/-1}
 }
 
+/* Ventana algo estrecha: el menú se arrima a la derecha para no quedar bajo el título. */
+@media(min-width:1100px) and (max-width:1299px){
+ nav:not(:empty){left:auto;right:calc(var(--pad) + 102px);transform:none}
+ nav a{padding:0 11px}
+}
+
 @media(prefers-reduced-motion:reduce){*,:before,:after{transition:none!important}
  .figures>div,.stats section,.leagueRow,.zoneRow,.game,.event,.person,.news>button{transform:none!important}}
 

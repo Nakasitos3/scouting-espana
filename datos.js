@@ -121,7 +121,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=34';
+  script.src='app.js?v=35';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }
