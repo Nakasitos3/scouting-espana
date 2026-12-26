@@ -57,6 +57,12 @@ const teamTag=(name,z)=>{ // el escudo no se separa de la primera palabra
 };
 document.addEventListener('error',e=>{if(e.target.className==='crest')e.target.remove()},true);
 const personName=id=>people.find(p=>p.docId===id)?.nombre||'Sin ficha';
+// Piezas de diseño: círculo con iniciales, anillo de avance, barra de rayas por categoría y tarjeta por edad.
+const face=name=>'<span class="face" aria-hidden="true">'+esc((String(name).match(/\p{L}+/gu)||['?']).slice(0,2).map(w=>w[0]).join('').toUpperCase())+'</span>';
+const gauge=(n,of)=>'<i class="gauge" style="--p:'+(of?Math.min(100,100*n/of):0)+'%"></i>';
+const ticks=rows=>rows.length?'<div class="ticks" aria-hidden="true">'+myAges().map(e=>[e,rows.filter(m=>m.e===e).length]).filter(x=>x[1]).map(([e,n])=>'<i class="'+tone({e,c:''})+'" style="flex-grow:'+n+'"></i>').join('')+'</div>':'';
+const ageCards=(list,row)=>'<div class="ageCards">'+[...groupBy(list,g=>g.age)].map(([e,own])=>'<section class="'+own[0].tone.split(' ')[0]+'"><h4 class="ageHead">'+e+'</h4>'+own.map(row).join('')+'</section>').join('')+'</div>';
+const icon=d=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
 const docKey=(id,uid)=>encodeURIComponent(id)+'__'+uid;
 let user=null, start=today(), page=0, filters={}, weekly=[], all=[], draft='';
 let byMatch,byMatchOf;
@@ -189,8 +195,8 @@ function choosePeriod(s){
 }
 // Barra de arriba: Día, Semana o Mes, mini calendario y zona y edad.
 function periodBar(route){
-  const now=localDate(new Date()),own=route==='agenda',big=route==='direccion'&&board==='calendar';
-  const rows=weekly.filter(inScope),open=miniOpen??(span==='month'&&!big);
+  const now=localDate(new Date()),own=route==='agenda';
+  const rows=weekly.filter(inScope),open=!!miniOpen;
   const label=span==='month'?monthName(month):span==='week'?weekName(start):new Date(at+'T12:00:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}).replace(',','');
   const unit={day:'Día',week:'Semana',month:'Mes'},n={};
   let grid='';
@@ -212,23 +218,35 @@ function periodBar(route){
     const end=span==='month'?month+'-31':span==='week'?shift(start,6):at;
     for(const w of ordered)if(shift(w,6)>end&&(next=weeks.get(w).find(m=>m.d>end&&inScope(m))))break;
   }
-  $('week').innerHTML='<div class="when'+(own?' bare':'')+'"><div class="spans"><div class="switch" role="group" aria-label="Ver por día, semana o mes">'+Object.entries(unit).map(([k,v])=>'<button data-span="'+k+'" aria-pressed="'+(k===span)+'">'+v+'</button>').join('')+'</div><button id="now">Hoy</button></div>'+
-    '<div class="mini s-'+span+(open?' open':'')+'"><div class="period"><button id="prev" aria-label="'+unit[span]+' anterior">‹</button>'+(own?'<b>'+esc(label)+'</b>':'<button id="fold" aria-expanded="'+open+'" aria-controls="mgrid"><b>'+esc(label)+'</b></button>')+'<button id="next" aria-label="'+unit[span]+' siguiente">›</button></div>'+grid+'</div>'+
-    '<div id="scope"></div><p class="seeing" role="status">'+(own?'':'<b>'+esc(periodTitle())+'</b><span>'+(rows.length?fmt(rows.length)+(rows.length===1?' partido':' partidos'):'Sin partidos '+whenText()+(filters.z||filters.e?' con este filtro':''))+'</span>'+(next?'<button id="jump">Próximos · '+esc(pretty(next.d))+'</button>':''))+'</p></div>';
+  $('week').innerHTML='<div class="when"><button id="fold" aria-expanded="'+open+'" aria-controls="mini">'+icon(paths[2])+'<b>'+esc(label)+'</b></button>'+
+    '<div class="steps"><button id="prev" aria-label="'+unit[span]+' anterior">'+icon('M15 5L8 12L15 19')+'</button><button id="now">Hoy</button><button id="next" aria-label="'+unit[span]+' siguiente">'+icon('M9 5L16 12L9 19')+'</button></div><div id="scope"></div>'+
+    '<div class="mini s-'+span+'" id="mini"'+(open?'':' hidden')+'><div class="switch" role="group" aria-label="Ver por día, semana o mes">'+Object.entries(unit).map(([k,v])=>'<button data-span="'+k+'" aria-pressed="'+(k===span)+'">'+v+'</button>').join('')+'</div>'+grid+'</div></div>'+
+    '<p class="seeing'+(own||rows.length?' quiet':'')+'" role="status">'+(own?'':'<b>'+esc(periodTitle())+'</b><span>'+(rows.length?fmt(rows.length)+(rows.length===1?' partido':' partidos'):'Sin partidos '+whenText()+(filters.z||filters.e?' con este filtro':''))+'</span>'+(next?'<button id="jump">Próximos · '+esc(pretty(next.d))+'</button>':''))+'</p>';
   const step=k=>change(span==='month'?moveMonth(month,k)+'-01':shift(at,span==='week'?7*k:k));
   $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
-  $('now').onclick=()=>{miniOpen=null;change(now)};
-  if($('fold'))$('fold').onclick=()=>{miniOpen=!open;render()};
+  $('now').onclick=()=>change(now);
+  $('fold').onclick=()=>showMini($('mini').hidden);
   if(next)$('jump').onclick=()=>change(next.d);
-  $('week').querySelectorAll('[data-span]').forEach(b=>b.onclick=()=>{miniOpen=null;choosePeriod(b.dataset.span)});
-  $('week').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{miniOpen=null;change(b.dataset.pick,span==='month'?'day':span)});
+  $('week').querySelectorAll('[data-span]').forEach(b=>b.onclick=()=>choosePeriod(b.dataset.span));
+  $('week').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{miniOpen=false;change(b.dataset.pick,span==='month'?'day':span);$('fold').focus({preventScroll:true})});
 }
+// El panel de fechas sale del botón y se cierra al elegir día, al tocar fuera o con Escape.
+function showMini(on){
+  miniOpen=on;
+  const box=$('mini');
+  if(!box)return;
+  box.hidden=!on;$('fold').setAttribute('aria-expanded',on);
+  if(on&&!reduced.matches&&box.animate)box.animate([{opacity:0,transform:'translateY(-8px) scale(.96)'},{opacity:1,transform:'none'}],{duration:190,easing:'cubic-bezier(.2,.9,.3,1)'});
+}
+document.addEventListener('click',e=>{if(miniOpen&&!e.target.closest('#mini,#fold,.steps'))showMini(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&miniOpen){showMini(false);$('fold')?.focus()}});
 function render(){
   if(!user)return;
   deferred=false;
   flush();
   dispose();
   if(location.hash==='#espana'){location.replace('#inicio');return}
+  if(myZones().length===1)filters.z=myZones()[0]; // con una sola comunidad, el mapa se abre en ella
   $('warnings').innerHTML=['rfef','madrid'].map(k=>{
     const f=sources[k];
     return f?.ok?'':'<p class="warn">'+(k==='rfef'?'RFEF':'Madrid')+(f?' · Falló la actualización.':' · Sin datos. Comprueba partidos.js.')+'</p> ';
@@ -242,11 +260,11 @@ function render(){
   if(hash!==route)history.replaceState(null,'','#'+route);
   const pos=routes.indexOf(route);
   if(pos!==previous){
-    scrollTo(0,0);page=0;camera=null;
+    scrollTo(0,0);page=0;camera=null;miniOpen=false;
     if(!reduced.matches && $('view').animate) $('view').animate([{opacity:0,transform:'translateX('+Math.sign(pos-previous)*24+'px)'},{opacity:1,transform:'none'}],260);
   }
 
-  $('identity').innerHTML='<button id="exit"><span>'+esc(personName(user))+'</span>Salir</button>';
+  $('identity').innerHTML='<button id="exit">'+face(personName(user))+'<span>'+esc(personName(user))+'</span>Salir</button>';
   $('exit').onclick=()=>leave('');
   const fresher=news().length;
   $('tabs').innerHTML=Object.entries(tabs).map(([k,v])=>'<a aria-label="'+v+(k==='agenda'&&fresher?' · '+fresher+(fresher===1?' novedad':' novedades'):'')+'" href="#'+k+'" '+(route===k?'aria-current="page"':'')+'><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="'+paths[routes.indexOf(k)]+'"/></svg>'+(k==='agenda'&&fresher?'<i class="count">'+fresher+'</i>':'')+'<span>'+v+'</span></a>').join('');
@@ -274,7 +292,7 @@ function options(values,value){
   return values.map(v=>'<option value="'+esc(v)+'" '+(value===v?'selected':'')+'>'+esc(({M:'Masculino',F:'Femenino'})[v]||v)+'</option>').join('');
 }
 function matches(){
-  $('view').innerHTML='<input aria-label="Equipo o campo" placeholder="Buscar equipo o campo" type="search" id="search" value="'+esc(filters.q)+'"><details id="panel"><summary id="active"></summary><div class="grid" id="filters"></div></details><div class="row between"><span id="count"></span><button id="clear">Borrar filtros</button></div>'+legend('<small>Más intenso, más importante</small>')+'<div id="past"></div><div id="list"></div>';
+  $('view').innerHTML='<div class="finder"><input aria-label="Equipo o campo" placeholder="Buscar equipo o campo" type="search" id="search" value="'+esc(filters.q)+'"><details id="panel"><summary id="active"></summary><div class="grid" id="filters"></div></details></div><div class="row between"><span id="count"></span><button id="clear">Borrar filtros</button></div>'+legend('<small>Más intenso, más importante</small>')+'<div id="past"></div><div id="list"></div>';
   $('clear').onclick=()=>{filters={};page=0;render()};
   let typing;
   $('search').oninput=e=>{filters.q=e.target.value;page=0;clearTimeout(typing);typing=setTimeout(()=>{if($('search')===e.target)results()},140)};
@@ -354,7 +372,7 @@ function draw(rows,agenda){
     const card=document.createElement('article');
     card.dataset.match=m.id;
     card.className=tone(m);
-    card.innerHTML='<div><b>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(venue(m))+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p>'+(agenda?a.filter(x=>x.who===user&&x.notes).map(x=>'<p class="note mine">'+esc(x.notes)+'</p>').join(''):'')+'</div><div></div>';
+    card.innerHTML='<div><b'+(m.h?'':' class="tbc"')+'>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(venue(m))+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p>'+(agenda?a.filter(x=>x.who===user&&x.notes).map(x=>'<p class="note mine">'+esc(x.notes)+'</p>').join(''):'')+'</div><div></div>';
     const controls=card.lastElementChild;
     if(timeable(m))card.children[1].append(timeForm(m));
     if(agenda){
@@ -493,7 +511,7 @@ function agendaView(){
   $('view').append(section);
 }
 function scopeBar(z,age){
-  $('scope').innerHTML='<select id="zone" aria-label="Zona"><option value="">Zona: todas</option>'+options(myZones(),z)+'</select>'+(provincesOf(z).length?'<select id="prov" aria-label="Provincia"><option value="">Provincia: todas</option>'+options([...provincesOf(z),noProvince],filters.pr)+'</select>':'')+'<select id="age" aria-label="Edad"><option value="">Edad: todas</option>'+options(myAges(),age)+'</select>';
+  $('scope').innerHTML='<select id="zone" aria-label="Zona">'+(myZones().length>1?'<option value="">Zona: todas</option>':'')+options(myZones(),z)+'</select>'+(provincesOf(z).length?'<select id="prov" aria-label="Provincia"><option value="">Provincia: todas</option>'+options([...provincesOf(z),noProvince],filters.pr)+'</select>':'')+'<select id="age" aria-label="Edad"><option value="">Edad: todas</option>'+options(myAges(),age)+'</select>';
   const choose=value=>{filters={z:value,e:age};render()};
   $('zone').onchange=e=>choose(e.target.value);
   if($('prov'))$('prov').onchange=e=>{filters={z,e:age,pr:e.target.value};render()};
@@ -518,16 +536,16 @@ function home(){
   const list=divisions(rows,selected?z:'',age);
   const shown=focus?rows.filter(m=>leagueKey(m)===focus):rows;
   $('view').innerHTML=
-    list.pick+'<div id="map"><canvas></canvas><div id="pins"></div><div id="tip" hidden></div>'+(selected?'<button id="back">Volver a '+(prov?esc(z):'España')+'</button>':'')+'</div>'+
-    '<p class="legend mapKey">'+(selected?myAges().map(e=>{const n=shown.filter(m=>m.e===e).length;return '<span class="ramp '+tone({e,c:''})+(n?'':' none')+'"><i class="t2"></i>'+e+' <b>'+fmt(n)+'</b></span>'}).join('')+'<span class="ring"><i></i>Aro rojo: ya va alguien</span>':'')+'<small>'+(selected?(split&&!prov?'Pulsa una provincia para acercarte. ':'')+'Cada punto es un campo o club: púlsalo para ver sus partidos. <b id="mapMore"></b> Dentro de '+(split?'cada provincia':'la comunidad')+' la posición es orientativa.'+(lost&&!filters.pr?' <button id="lost">'+fmt(lost)+(lost===1?' partido':' partidos')+' sin provincia segura</button>':''):'Elige una comunidad para ver sus '+'provincias y campos.')+'</small></p>'+
     '<div class="headline"><strong id="total">'+fmt(total)+'</strong> partidos · '+fmt(taken.length)+' con scouter · '+fmt(total-taken.length)+' sin scouter</div>'+
+    '<div id="map"><canvas></canvas><div id="pins"></div><div id="tip" hidden></div>'+(selected&&(prov||myZones().length>1)?'<button id="back">Volver a '+(prov?esc(z):'España')+'</button>':'')+'</div>'+
+    '<div class="legend mapKey">'+(selected?ticks(shown)+myAges().map(e=>{const n=shown.filter(m=>m.e===e).length;return '<span class="ramp '+tone({e,c:''})+(n?'':' none')+'"><i class="t2"></i>'+e+' <b>'+fmt(n)+'</b></span>'}).join('')+'<span class="ring"><i></i>Aro rojo: ya va alguien</span>':'')+'<small>'+(selected?(split&&!prov?'Pulsa una provincia para acercarte. ':'')+'Cada punto es un campo o club: púlsalo para ver sus partidos. <b id="mapMore"></b> Dentro de '+(split?'cada provincia':'la comunidad')+' la posición es orientativa.'+(lost&&!filters.pr?' <button id="lost">'+fmt(lost)+(lost===1?' partido':' partidos')+' sin provincia segura</button>':''):'Elige una comunidad para ver sus '+'provincias y campos.')+'</small></div>'+
     list.html+
     '<details><summary>Más datos</summary><div class="grid stats">'+
     panel('Cobertura','<strong>'+fmt(taken.length)+' / '+fmt(total)+'</strong><p>Con scouter</p>'+bar(100*taken.length/(total||1)),0)+
     panel('Por día','<div class="days">'+days.map((n,i)=>'<div>'+fmt(n)+'<i style="height:'+80*n/Math.max(1,...days)+'px"></i>'+'LMXJVSD'[i]+'</div>').join('')+'</div>',1)+
     panel('Por edad',myAges().map(a=>{
       const n=rows.filter(m=>m.e===a).length;
-      return line(a,n)+'<div class="dots">'+ '<i></i>'.repeat(Math.ceil(n/unit))+'</div>';
+      return line(a,n)+'<div class="dots '+tone({e:a,c:''})+'">'+ '<i></i>'.repeat(Math.ceil(n/unit))+'</div>';
     }).join('')+'<small>1 punto ≈ '+unit+(unit===1?' partido':' partidos')+'</small>',2)+
     panel('Seguimiento',line('Asignados',taken.length)+line('Vistos',taken.filter(m=>assigned(m).some(a=>a.seen)).length)+line('Repetidos',taken.filter(m=>assigned(m).length>1).length)+line('Sin scouter',total-taken.length),3)+
     panel('Zonas con más partidos',ranking.slice(0,6).filter(r=>r[1]).map(([name,n])=>line(name,n)+bar(100*n/ranking[0][1])).join('')||'Sin partidos',4)+
@@ -537,7 +555,8 @@ function home(){
       const n=manual.filter(m=>m.z===z&&myAges().includes(m.e)).length;
       return [codes[zones.indexOf(z)]+' · '+z,'Automático',z==='Madrid'?'Automático':n?'Cargado a mano ('+n+')':'Falta cargar'];
     }))+'</details></details>';
-  if(selected) $('back').onclick=()=>prov?setProvince(''):choose('');
+  if($('back')) $('back').onclick=()=>prov?setProvince(''):choose('');
+  $('scope').insertAdjacentHTML('beforeend',list.pick);
   const number=$('total'), begin=performance.now();
   function count(t){
     if(!number.isConnected)return;
@@ -632,7 +651,7 @@ function parseRows(input,existing,indexed=false){
 }
 function upload(){
   $('view').innerHTML=`
-    <h2>Cargar partidos</h2>
+    <section class="card"><h2>Cargar partidos</h2>
     <p>Madrid y la División de Honor Juvenil ya están cargados${fresh()?', con datos del '+fresh():''}. Aquí se añaden las demás ligas.</p>
     <p>Pega desde Excel o Google Sheets, con o sin cabecera. Usa tabuladores, punto y coma o comas.</p>
     <p>${columns.join(' · ')}</p>
@@ -642,7 +661,7 @@ function upload(){
     <label>Filas de partidos<textarea id="paste" rows="5"></textarea></label></div>
     <div id="preview"></div>
     <p class="row"><button class="primary" id="importRows">Importar filas válidas</button>
-    <button id="remove">Borrar los cargados a mano</button></p>`;
+    <button id="remove">Borrar los cargados a mano</button></p></section>`;
   const paste=$('paste'), status=$('status'), submit=$('importRows');
   paste.value=draft;
   let valid=[],sending=false,bundle=null;
@@ -729,6 +748,7 @@ $('notice').onclick=()=>notice('');
 // Con el dedo en la pantalla no se redibuja: la pulsación se perdería.
 let touching=false,touchTimer;
 const release=()=>{clearTimeout(touchTimer);touchTimer=setTimeout(()=>{touching=false;if(deferred)refresh()},80)};
+addEventListener('touchstart',()=>{},{passive:true}); // el iPhone solo ilumina lo pulsado si alguien escucha el toque
 addEventListener('pointerdown',()=>{clearTimeout(touchTimer);touching=true;touchTimer=setTimeout(release,8000)},true);
 for(const type of ['pointerup','pointercancel'])addEventListener(type,release,true);
 const network=()=>{$('offline').hidden=navigator.onLine;if(user)refresh()};
@@ -1069,18 +1089,18 @@ function divisions(rows,z,age){
   const played=list.filter(g=>!g.pending);
   if(!list.some(g=>g.key===focus))focus=''; // sin división elegida, el mapa enseña todas las categorías
   if(!list.length)return {html:'',pick:''};
-  const pick=!z||!played.length?'':'<label class="pickLeague">Ver en el mapa<select id="pickLeague"><option value="">Todas las divisiones</option>'+[...groupBy(played,g=>g.age)].map(([e,own])=>'<optgroup label="'+e+'">'+own.map(g=>'<option value="'+esc(g.key)+'"'+(g.key===focus?' selected':'')+'>'+esc(g.name)+' ('+g.games.length+')</option>').join('')+'</optgroup>').join('')+'</select></label>';
+  const pick=!z||!played.length?'':'<label class="pickLeague"><span>Ver en el mapa</span><select id="pickLeague"><option value="">Todas las divisiones</option>'+[...groupBy(played,g=>g.age)].map(([e,own])=>'<optgroup label="'+e+'">'+own.map(g=>'<option value="'+esc(g.key)+'"'+(g.key===focus?' selected':'')+'>'+esc(g.name)+' ('+g.games.length+')</option>').join('')+'</optgroup>').join('')+'</select></label>';
   return {pick,html:'<section id="divisions"><h3>Partidos por división</h3><p>'+(z?'Pulsa una división para verla sola en el mapa y abrir sus partidos.':'Pulsa una división para abrir sus partidos.')+'</p>'+
-    list.map((g,i)=>{
-      const open=g.key===focus,data='data-focus="'+esc(g.key)+'"',head=i&&list[i-1].age===g.age?'':'<h4 class="ageHead '+g.tone.split(' ')[0]+'">'+g.age+'</h4>';
-      if(g.pending)return head+pendingRow(g,open,data);
+    ageCards(list,g=>{
+      const open=g.key===focus,data='data-focus="'+esc(g.key)+'"';
+      if(g.pending)return pendingRow(g,open,data);
       const parts=open?[...groupBy(g.games,m=>m.g)].sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true})):[];
-      return head+'<button class="leagueRow '+g.tone+'" '+data+' aria-expanded="'+open+'"><i class="swatch"></i><span><b>'+esc(g.name)+'</b>'+(z&&g.place===z?'':'<small>'+esc(g.place==='España'?'Toda España':g.place)+'</small>')+'</span><span>'+(g.taken?'<em>'+g.taken+' con scouter</em> ':'')+fmt(g.games.length)+(g.games.length===1?' partido':' partidos')+'</span></button>'+
+      return '<button class="leagueRow '+g.tone+'" '+data+' aria-expanded="'+open+'"><i class="swatch"></i><span><b>'+esc(g.name)+'</b>'+(z&&g.place===z?'':'<small>'+esc(g.place==='España'?'Toda España':g.place)+'</small>')+'</span><span>'+(g.taken?'<em>'+g.taken+' con scouter</em> ':'')+fmt(g.games.length)+(g.games.length===1?' partido':' partidos')+'</span></button>'+
         (open?'<div class="leagueGames">'+parts.map(([name,games])=>'<h4>'+esc(name)+'</h4><div class="areas">'+games.sort((a,b)=>a.d.localeCompare(b.d)||(a.h||'99').localeCompare(b.h||'99')).map(m=>{
           const who=assigned(m);
           return '<button class="game '+tone(m)+(who.length?'':' free')+'" data-find="'+esc(m.l)+'"><small>'+esc(pretty(m.d))+' · '+esc(m.h||'Sin hora')+'</small>'+versus(m)+(who.length?'<em>Con scouter</em>':'')+'</button>';
         }).join('')+'</div>').join('')+'</div>':'');
-    }).join('')+'</section>'};
+    })+'</section>'};
 }
 function leaguesOf(list,count){
   return [...groupBy(list,leagueKey)].map(([key,games])=>{
@@ -1194,7 +1214,7 @@ function direction(){
       (id?(mates.length?'<em>Con '+mates.map(x=>esc(personName(x.who))).join(', ')+'</em>':''):'<em>'+(a.map(x=>esc(personName(x.who))).join(', ')||'Sin scouter · Asignar')+'</em>')+
       (a.some(x=>x.seen&&(!id||x.who===id))?'<span class="seen">Visto</span>':'')+'</button>';
   };
-  const figure=(value,of,label)=>'<div><strong>'+value+(of?'<small> / '+of+'</small>':'')+'</strong>'+label+'</div>';
+  const figure=(value,of,label,n=0,all=0)=>'<div>'+gauge(n,all)+'<strong>'+value+(of?'<small> / '+of+'</small>':'')+'</strong>'+label+'</div>';
   let body='';
   if(cal){
     const byDay=groupBy(scoped,m=>m.d),has=m=>assigned(m).length>0;
@@ -1226,7 +1246,7 @@ function direction(){
         places.map(({name,rows,games,taken})=>{
           const open=region===name||places.length===1,label=name==='España'?'Toda España':name;
           return '<button class="zoneRow'+(games?'':' quiet')+'" data-day="'+d+'" data-region="'+esc(name)+'" aria-expanded="'+open+'"><b>'+esc(label)+'</b><span>'+(taken?'<em>'+taken+' con scouter</em> ':'')+(games?fmt(games)+(games===1?' partido':' partidos'):rows.length?fmt(rows.length)+(rows.length===1?' división':' divisiones')+' · Sin calendario':'Divisiones por confirmar')+'</span></button>'+
-            (open?'<div class="zoneBody">'+(rows.map((g,i)=>(i&&rows[i-1].age===g.age?'':'<h4 class="ageHead '+g.tone.split(' ')[0]+'">'+g.age+'</h4>')+row(g)).join('')||'<p>Aún no hemos confirmado sus divisiones.</p>')+'</div>':'');
+            (open?'<div class="zoneBody">'+(rows.length?ageCards(rows,row):'<p>Aún no hemos confirmado sus divisiones.</p>')+'</div>':'');
         }).join('')+'</section>';
     };
     body=legend('<span class="taken">Con scouter</span><small>Más intenso, más importante</small>')+(span==='day'?(rows.length?panel(at):''):calendarGrid(month,cell,panel,span==='week'&&from));
@@ -1239,7 +1259,7 @@ function direction(){
       days.map(d=>'<b>'+d.name+'</b>').join('')+'</div>'+
       who.map(id=>{
         const mine=going.filter(m=>assigned(m).some(a=>a.who===id));
-        return '<div class="line"><h3>'+esc(personName(id))+'<small>'+mine.length+(mine.length===1?' partido':' partidos')+'</small></h3>'+
+        return '<div class="line"><h3>'+face(personName(id))+esc(personName(id))+'<small>'+mine.length+(mine.length===1?' partido':' partidos')+'</small></h3>'+
           days.map(d=>{
             const list=mine.filter(d.has);
             return '<div class="'+(list.length?'':'none')+'"><b class="day">'+d.name+'</b>'+list.map(m=>chip(m,id)).join('')+'</div>';
@@ -1261,11 +1281,11 @@ function direction(){
   const last=newest;
   newest=Math.max(newest,...feed.map(r=>+r.at));
   $('view').innerHTML='<div class="row between"><h2>Dirección</h2><div class="row"><button id="excel"'+(exporting?' disabled':'')+'>'+(exporting?'Preparando…':'Descargar Excel')+'</button><span class="live-state'+(ready&&navigator.onLine?'':' off')+'">'+(!navigator.onLine?'Sin conexión':ready?'En directo':'Conectando…')+'</span></div></div>'+
-    '<div class="figures">'+figure(fmt(going.length),fmt(rows.length),'Partidos con scouter')+figure(who.filter(id=>active.includes(id)).length,active.length,'Scouters con partido')+
-    figure(covered.size,area.length,'Comunidades con scouter')+figure(together.length,'','Partidos en los que coinciden')+'</div>'+
+    '<div class="figures">'+figure(fmt(going.length),fmt(rows.length),'Partidos con scouter',going.length,rows.length)+figure(who.filter(id=>active.includes(id)).length,active.length,'Scouters con partido',who.filter(id=>active.includes(id)).length,active.length)+
+    figure(covered.size,area.length,'Comunidades con scouter',covered.size,area.length)+figure(together.length,'','Partidos en los que coinciden',together.length,going.length)+'</div>'+
     '<div class="direction'+(cal?' wide':'')+'"><div><div class="switch" role="group" aria-label="Ver por"><button data-board="calendar" aria-pressed="'+cal+'">Calendario</button><button data-board="scouters" aria-pressed="'+(board==='scouters')+'">Scouters</button><button data-board="areas" aria-pressed="'+(board==='areas')+'">Comunidades</button></div>'+body+
     (lost?'<p class="warn">'+lost+(lost===1?' asignación apunta':' asignaciones apuntan')+' a un partido que ya no está en el calendario.</p>':'')+'</div>'+
-    '<aside><h3>Últimas elecciones</h3>'+(feed.map(r=>'<button class="event'+(last&&+r.at>last?' new':'')+'" data-open="'+esc(r.partido)+'" data-week="'+monday(r.m.d)+'"><small>'+ago(r.at)+'</small><b>'+esc(personName(r.uid))+'</b> va a '+versus(r.m)+'<small>'+esc(r.m.z)+' · '+esc(pretty(r.m.d))+'</small></button>').join('')||'<p>Aquí saldrá cada partido que elija un scouter.</p>')+'</aside></div>';
+    '<aside><h3>Últimas elecciones</h3>'+(feed.map(r=>'<button class="event'+(last&&+r.at>last?' new':'')+'" data-open="'+esc(r.partido)+'" data-week="'+monday(r.m.d)+'">'+face(personName(r.uid))+'<small>'+ago(r.at)+'</small><b>'+esc(personName(r.uid))+'</b> va a '+versus(r.m)+'<small>'+esc(r.m.z)+' · '+esc(pretty(r.m.d))+'</small></button>').join('')||'<p>Aquí saldrá cada partido que elija un scouter.</p>')+'</aside></div>';
   $('excel').onclick=exportExcel;
   $('view').querySelectorAll('[data-board]').forEach(b=>b.onclick=()=>{
     board=b.dataset.board;
@@ -1369,7 +1389,7 @@ function showMatch(){
   $('detail').innerHTML='<button id="shut" aria-label="Cerrar">×</button><small>'+esc([m.z,m.e,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</small><h2>'+versus(m)+'</h2><p>'+esc(pretty(m.d))+' · '+esc(m.h||'Hora por confirmar')+'<br>'+esc(venue(m))+'<br>'+esc([m.c,m.g,'Jornada '+m.j].join(' · '))+'</p>'+directions(m)+'<h3>'+(!ready?'Cargando…':a.length?'Quién va':'Sin scouter. ¿Quién va?')+'</h3><div class="people">'+
     (ready?list.map(p=>{
       const x=going(p.docId);
-      return '<div class="person'+(x?' goes':'')+'"><div><b>'+esc(p.nombre)+'</b>'+(p.docId===user?' (tú)':'')+(x?.seen?' <span class="seen">Visto</span>':'')+'<small>'+esc(fitsHim(p)?(p.zonas?.join(', ')||'Toda España'):'Fuera de sus zonas o edades')+'</small>'+(x?.notes?'<p class="note">'+esc(x.notes)+'</p>':'')+'</div><button class="'+(x?'':'primary')+'" data-person="'+esc(p.docId)+'">'+(x?'Quitar':'Asignar')+'</button></div>';
+      return '<div class="person'+(x?' goes':'')+'">'+face(p.nombre)+'<div><b>'+esc(p.nombre)+'</b>'+(p.docId===user?' (tú)':'')+(x?.seen?' <span class="seen">Visto</span>':'')+'<small>'+esc(fitsHim(p)?(p.zonas?.join(', ')||'Toda España'):'Fuera de sus zonas o edades')+'</small>'+(x?.notes?'<p class="note">'+esc(x.notes)+'</p>':'')+'</div><button class="'+(x?'':'primary')+'" data-person="'+esc(p.docId)+'">'+(x?'Quitar':'Asignar')+'</button></div>';
     }).join(''):'')+'</div>';
   $('detail').scrollTop=down;
   $('shut').onclick=()=>$('detail').close();
@@ -1391,14 +1411,14 @@ function showMatch(){
 setInterval(()=>{if(user&&location.hash==='#direccion'&&!document.hidden)refresh()},60000); // para que «Hace 5 min» avance
 
 function team(){
-  $('view').innerHTML='<h2>Equipo</h2><button class="primary" id="add">Añadir persona</button>';
+  $('view').innerHTML='<div class="row between"><h2>Equipo</h2><button class="primary" id="add">Añadir persona</button></div><div class="members"></div>';
   $('add').onclick=()=>editPerson();
   for(const p of people){
     const row=document.createElement('div');
     row.className='member';
     const chief=p.rol==='responsable',editable=boss()||(!chief&&p.docId!==user);
     const summary=chief?'Lo ve y lo hace todo':[p.zonas.join(', ')||'Toda España',p.edades?.join(', ')||'Todas las edades',...Object.keys(rights).filter(k=>allowed(p,k)).map(k=>rights[k])].join(' · ');
-    row.innerHTML='<b>'+esc(p.nombre)+'</b> · '+esc(p.rol)+(p.activo?'':' · Sin acceso')+'<p>'+esc(p.correo)+'<br>'+esc(summary)+'</p>'+
+    row.innerHTML=face(p.nombre)+'<b>'+esc(p.nombre)+'</b> · '+esc(p.rol)+(p.activo?'':' · Sin acceso')+'<p>'+esc(p.correo)+'<br>'+esc(summary)+'</p>'+
       (editable?'<div class="row"><button>Editar</button>'+(p.docId===user?'':'<button>'+(p.activo?'Desactivar':'Activar')+'</button>')+'</div>':'');
     const [edit,toggle]=row.querySelectorAll('button');
     if(edit)edit.onclick=()=>editPerson(p);
@@ -1407,7 +1427,7 @@ function team(){
       if(chief&&p.activo)ask('¿Desactivar a '+p.nombre+' como responsable?','Desactivar',save);
       else save();
     };
-    $('view').append(row);
+    $('view').lastElementChild.append(row);
   }
 }
 function editPerson(p){
