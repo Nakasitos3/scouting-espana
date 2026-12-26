@@ -161,31 +161,126 @@ nav [aria-current] .count{background:white;color:var(--red);box-shadow:none}
 #scope{display:flex;flex-wrap:wrap;gap:8px;width:100%}
 #scope:empty{display:none}
 #scope select{width:auto;flex:0 1 auto;margin:0;border-radius:40px;padding-block:0}
-#scope select:first-child{
+#scope select:first-of-type{
  padding-left:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23868a93' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8l8 8 8-8'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='%23e2231a' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 21C7 15.5 5 12.500 5 9.500a7 7 0 0 1 14 0c0 3-2 6-7 11.500zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z'/%3E%3C/svg%3E");
  background-repeat:no-repeat;background-position:right 15px center,14px center}
 .pickLeague{display:contents}
 .pickLeague span,.quiet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
-.mini{position:absolute;top:54px;left:0;z-index:5;width:min(348px,100%);padding:12px;border-radius:26px;background:#ffffffe0;-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);box-shadow:0 0 0 1px #1113180a,0 24px 60px #1113182e;transform-origin:60px 0}
+/* Buscadores de fechas y de clubes: hoja blanca sobre una bandeja gris con el pie */
+.mini{position:absolute;top:54px;left:0;z-index:5;width:min(900px,100%);padding:5px;border-radius:28px;background:#e9eaeef2;-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);box-shadow:0 0 0 1px #1113180f,0 24px 60px #1113182e;transform-origin:60px 0}
+.sheet{background:white;border-radius:23px;padding:8px;box-shadow:var(--rest)}
+.ask{display:flex;align-items:center;gap:11px;padding:0 6px 0 12px;min-height:50px;border-radius:17px;background:#f5f5f7}
+.ask>svg{color:var(--red)}
+.ask:focus-within{box-shadow:inset 0 0 0 2px #11131826}
+.typed{position:relative;flex:1}
+.typed input{margin:0!important;padding:0!important;background:none!important;border-radius:0;min-height:50px;font-size:17px;font-weight:500;outline:0!important;position:relative}
+.typed input::placeholder{color:var(--faint);opacity:1}
+.ghost{position:absolute;inset:0;display:flex;align-items:center;white-space:pre;overflow:hidden;font-size:17px;font-weight:500;color:#a9adb6;pointer-events:none}
+.ghost i{display:inline;font-style:normal;color:transparent}
+.wipe{background:none;box-shadow:none;padding:0;width:44px;display:grid;place-items:center;color:var(--faint)}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:9px 7px 5px 15px;font-size:14.5px;color:var(--soft)}
+.foot b{color:var(--text);font-weight:600;margin-right:7px}
+.foot b:first-letter{text-transform:uppercase}
+#applyDates{flex:none;opacity:1;background:#d8dadf;color:#7d818b;box-shadow:none}
+#applyDates.ready{background:#17181d;color:white}
+.cols{display:grid;gap:14px;padding:10px 4px 4px}
+.presets{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -8px 0;padding:0 8px}
+.presets::-webkit-scrollbar{display:none}
+.presets button{flex:none;background:#f5f5f7;box-shadow:none;font-weight:500;padding:0 15px}
+.cals{position:relative}
+.cal+.cal{display:none}
+.cal select{display:block;margin:0 auto;box-shadow:none;background-color:#f5f5f7}
+.turn{position:absolute;top:0;left:0;width:44px;padding:0;display:grid;place-items:center;background:none;box-shadow:none}
+.turn+.turn{left:auto;right:0}
 .switch{display:inline-flex;background:#e4e5ea;border-radius:40px;padding:4px}
 .switch button{background:none;box-shadow:none;padding:0 20px;min-height:40px;color:var(--soft)}
 .switch button[aria-pressed=true]{background:white;color:var(--text);box-shadow:0 1px 5px #11131824}
 .mini .switch{display:flex}
-.mini .switch button{flex:1;padding:0}
-.mgrid{margin-top:10px}
+.mini .switch button{flex:1 0 auto;padding:0 8px;font-size:14.5px}
+.mgrid{margin-top:6px}
 .mhead,.mrow{display:grid;grid-template-columns:repeat(7,1fr)}
 .mhead b{text-align:center;font-size:12px;font-weight:600;color:var(--faint);padding:4px 0}
 .mrow{margin-bottom:2px}
-.mrow button{border-radius:0;background:none;box-shadow:none;padding:0;min-width:0;min-height:40px;font-size:15px;font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums;transition:none}
-.mrow .has{color:var(--text);font-weight:700}
-.mrow .out{opacity:.45}
-.mrow .on{background:#fbdedc}
-.mrow .on.has{color:#a8160f}
-.mrow .on:first-child{border-radius:14px 0 0 14px}
-.mrow .on:last-child{border-radius:0 14px 14px 0}
-.s-day .mrow .on{background:var(--red);color:white;border-radius:14px;opacity:1}
-.mrow .today{box-shadow:inset 0 0 0 2px var(--blue);border-radius:14px}
-@media(hover:hover){.mrow button:hover{background:white;color:var(--red);box-shadow:var(--rest);border-radius:14px}.s-day .mrow .on:hover{background:var(--red);color:white}.s-week .mrow:hover button{background:#fbdedc;border-radius:0;box-shadow:none}}
+.mrow button{border-radius:0;background:none;box-shadow:none;padding:0;min-width:0;min-height:42px;font-size:15px;font-weight:500;color:#a1a5ae;font-variant-numeric:tabular-nums;transition:none}
+.mrow span{display:grid;place-items:center;width:38px;height:38px;margin:auto;border-radius:50%}
+.mrow .has{color:var(--text);font-weight:600}
+.mrow .on{background:linear-gradient(var(--gray),var(--gray)) center/100% 38px no-repeat;color:var(--text)}
+.mrow .on.first{background-size:50% 38px;background-position:right}
+.mrow .on.last{background-size:50% 38px;background-position:left}
+.mrow .on.first.last{background:none}
+.mrow .on.first span,.mrow .on.last span{background:var(--red);color:white}
+.mrow .on:first-child{border-radius:19px 0 0 19px}
+.mrow .on:last-child{border-radius:0 19px 19px 0}
+.mrow .today span{box-shadow:inset 0 0 0 2px #11131859}
+@media(hover:hover){
+ .mrow button:hover{color:var(--red);box-shadow:none}.mrow button:not(.first):not(.last):hover span{background:#fdeae9}.mrow .first:hover,.mrow .last:hover{color:white}
+ .turn:hover,.wipe:hover{box-shadow:none}.presets button:hover{box-shadow:none;background:#fdeae9}
+ #applyDates.ready:hover{background:#000;color:white}#applyDates:not(.ready):hover{color:#7d818b;box-shadow:none}
+}
+.calMonth{margin:16px 6px 6px;font-size:16px}
+.calMonth:first-letter{text-transform:uppercase}
+/* Clubes */
+#findClub{display:flex;align-items:center;gap:9px;flex:none;padding:0 17px 0 14px;white-space:nowrap}
+#findClub svg{color:var(--red)}
+#findClub .crest{width:24px;height:24px;margin:0}
+#clubBox{z-index:31;width:min(520px,calc(100% - 2 * var(--pad)));left:var(--pad)}
+#clubList{max-height:430px;overflow:auto;overscroll-behavior:contain;margin-top:6px}
+#clubList h4{margin:10px 10px 4px;font-size:13px;font-weight:600;letter-spacing:0;color:var(--faint)}
+#clubList button{display:flex;align-items:center;gap:13px;width:100%;min-height:60px;padding:6px 12px 6px 8px;border-radius:16px;box-shadow:none;background:none;text-align:left}
+#clubList b,#clubList small{display:block;line-height:1.3}
+#clubList b{font-weight:600;font-size:15.5px}
+#clubList small{font-weight:500;font-size:13.5px}
+#clubList [aria-selected=true]{background:#f5f5f7}
+#clubList .shield+span{flex:1}
+.shield{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#f5f5f7}
+.shield .crest{width:32px;height:32px;margin:0}
+#clubList [aria-selected=true] .shield{background:white}
+#view .shield:empty,.shield:empty{background:#f5f5f7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='%23b4b8c0' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 2.5V11c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V5.5z'/%3E%3C/svg%3E") center no-repeat}
+.marks{display:flex;gap:4px}
+.marks i{width:9px;height:9px;border-radius:50%;background:var(--tone)}
+@media(hover:hover){#clubList button:hover{background:#f5f5f7;box-shadow:none}#clubList button:hover .shield{background:white}}
+#clubBox .foot{padding-block:10px 8px}
+#clubBack{display:flex;align-items:center;gap:6px;padding:0 18px 0 12px}
+.clubHead{display:flex;align-items:center;gap:18px;margin:4px 0 20px}
+.clubHead .shield{width:84px;height:84px;border-radius:24px;background:white;box-shadow:var(--rest)}
+.clubHead .crest{width:58px;height:58px}
+.clubHead h2{margin:0 0 5px}
+.clubHead p{margin:0}
+.club{display:grid;gap:22px;align-items:start}
+.squads{display:grid;gap:12px}
+.squads>section{background:white;border-radius:22px;box-shadow:var(--rest);padding:8px}
+.squads section>div{display:grid;gap:7px}
+.squads button{display:block;width:100%;text-align:left;font-weight:500;font-size:14px}
+.squads b{font-weight:600;font-size:15.5px}
+.squads small{font-size:13px;line-height:1.35}
+.whole{padding:11px 18px;border-radius:22px}
+.squadAge{display:flex!important;align-items:baseline;justify-content:space-between;gap:10px;min-height:42px;padding:7px 10px;box-shadow:none;border-radius:14px}
+.squadAge b{color:color-mix(in srgb,var(--tone) 84%,black)}
+.squadAge small{text-align:right}
+.squad{position:relative;padding:12px 14px 12px 24px;border-radius:16px;background:#f5f5f7;box-shadow:none}
+.squad:before{content:'';position:absolute;left:10px;top:13px;bottom:13px;width:4px;border-radius:4px;background:var(--edge)}
+.squad b{display:block;margin-bottom:6px}
+.squad .badge{font-size:12.5px;padding:2px 10px}
+.squad small{margin-top:5px}
+.squad .crest{width:17px;height:17px}
+.squads [aria-pressed=true]{color:var(--text);box-shadow:inset 0 0 0 2px var(--red)}
+#clubCal h3{margin:0}
+#clubCal h3 small{font-weight:500;letter-spacing:0;margin-top:4px}
+.months{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:14px calc(-1 * var(--pad)) 10px;padding:3px var(--pad)}
+.months::-webkit-scrollbar{display:none}
+.months button{flex:none;padding:5px 15px;line-height:1.2}
+.months button:first-letter{text-transform:uppercase}
+.months small{font-size:12px;font-weight:500}
+.months [aria-pressed=true]{background:#17181d;color:white}
+.months [aria-pressed=true] small{color:#c9cbd1}
+#view .cell .mark{padding:7px 2px 6px;text-align:center;background:var(--fill)}
+.mark:before{display:none}
+.mark .crest,.mark svg{display:block;margin:0 auto 3px;width:24px;height:24px}
+.mark small{color:var(--ink);font-size:11.5px;font-weight:600;margin:0}
+.cell .mark+.mark{margin-top:4px}
+.club #past:not(:empty){margin-top:14px}
+.found{box-shadow:0 0 0 3px var(--red),var(--lift)!important}
+article{scroll-margin:90px}
 .seeing:not(.quiet){display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:14px 0 0}
 .seeing b{color:var(--text);width:100%;font-weight:600}
 .seeing b:first-letter{text-transform:uppercase}
@@ -567,3 +662,18 @@ body:has(dialog[open]){overflow:hidden}
 @keyframes crest{from{opacity:0;transform:scale(.72)}}
 @keyframes beat{50%{transform:scale(1.05)}}
 @media(prefers-reduced-motion:reduce){#splash *{animation:none!important;transition:none!important}#splash.away>div{filter:none;transform:none}}
+@media(min-width:760px){
+ .cols{grid-template-columns:auto 1fr;gap:18px}
+ .quick{width:270px}
+ .mini .switch button{padding:0 9px}
+ .presets{display:grid;gap:1px;margin:8px 0 0;padding:0;overflow:visible}
+ .presets button{background:none;text-align:left;min-height:38px;border-radius:12px}
+ .cal select{margin-top:0}
+}
+@media(min-width:900px){
+ .cals{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+ .cal+.cal{display:block}
+}
+@media(min-width:1000px){.club{grid-template-columns:320px minmax(0,1fr)}.months{margin-inline:0;padding-inline:3px}}
+@media(max-width:999px){.squads section>div{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}}
+@media(max-width:600px){.foot{align-items:center;font-size:13.5px}.foot b{display:block}.clubHead .shield{width:68px;height:68px;border-radius:20px}.clubHead .crest{width:46px;height:46px}.clubHead h2{font-size:23px}#clubCal>.row .switch{display:flex;width:100%}#clubCal>.row .switch button{flex:1}}

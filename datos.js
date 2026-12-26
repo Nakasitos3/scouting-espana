@@ -56,9 +56,15 @@ async function iniciar(){
     mine:(id,fn,error)=>F.onSnapshot(staff(id),{includeMetadataChanges:true},s=>{if(!s.metadata.hasPendingWrites)fn(s.data())},error),
     watch:(name,fn,error)=>listen(name,[],fn,error),
     week(name,days,uid,fn,error){
-      const filters=[F.where('semana','in',days)];
-      if(uid) filters.push(F.where('uid','==',uid));
-      return listen(name,filters,fn,error);
+      // Firestore admite 30 semanas por consulta: la temporada entera se pide en dos tandas y se junta
+      const parts=[],got=[];
+      for(let i=0;i<days.length;i+=30)parts.push(days.slice(i,i+30));
+      const stops=parts.map((list,i)=>{
+        const filters=[F.where('semana','in',list)];
+        if(uid) filters.push(F.where('uid','==',uid));
+        return listen(name,filters,rows=>{got[i]=rows;if(parts.every((_,k)=>got[k]))fn(got.flat())},error);
+      });
+      return ()=>stops.forEach(stop=>stop());
     },
     own:(uid,fn,error)=>listen('asignaciones',[F.where('uid','==',uid)],fn,error),
     addPerson,
@@ -106,7 +112,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=31';
+  script.src='app.js?v=32';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }
