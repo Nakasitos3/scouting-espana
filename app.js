@@ -516,9 +516,10 @@ function home(){
   const line=(name,n)=>'<div class="row between">'+name+'<b>'+fmt(n)+'</b></div>';
   const panel=(name,body,i)=>'<section style="animation-delay:'+i*65+'ms"><h2>'+name+'</h2>'+body+'</section>';
   const list=divisions(rows,selected?z:'',age);
+  const shown=focus?rows.filter(m=>leagueKey(m)===focus):rows;
   $('view').innerHTML=
     list.pick+'<div id="map"><canvas></canvas><div id="pins"></div><div id="tip" hidden></div>'+(selected?'<button id="back">Volver a '+(prov?esc(z):'España')+'</button>':'')+'</div>'+
-    '<p class="legend mapKey">'+(selected?myAges().map(e=>'<span class="ramp '+tone({e,c:''})+'"><i class="t2"></i>'+e+'</span>').join('')+'<span class="ring"><i></i>Aro rojo: ya va alguien</span>':'')+'<small>'+(selected?(split&&!prov?'Pulsa una provincia para acercarte. ':'')+'Cada punto es un campo o club: púlsalo para ver sus partidos. <b id="mapMore"></b> Dentro de '+(split?'cada provincia':'la comunidad')+' la posición es orientativa.'+(lost&&!filters.pr?' <button id="lost">'+fmt(lost)+(lost===1?' partido':' partidos')+' sin provincia segura</button>':''):'Elige una comunidad para ver sus '+'provincias y campos.')+'</small></p>'+
+    '<p class="legend mapKey">'+(selected?myAges().map(e=>{const n=shown.filter(m=>m.e===e).length;return '<span class="ramp '+tone({e,c:''})+(n?'':' none')+'"><i class="t2"></i>'+e+' <b>'+fmt(n)+'</b></span>'}).join('')+'<span class="ring"><i></i>Aro rojo: ya va alguien</span>':'')+'<small>'+(selected?(split&&!prov?'Pulsa una provincia para acercarte. ':'')+'Cada punto es un campo o club: púlsalo para ver sus partidos. <b id="mapMore"></b> Dentro de '+(split?'cada provincia':'la comunidad')+' la posición es orientativa.'+(lost&&!filters.pr?' <button id="lost">'+fmt(lost)+(lost===1?' partido':' partidos')+' sin provincia segura</button>':''):'Elige una comunidad para ver sus '+'provincias y campos.')+'</small></p>'+
     '<div class="headline"><strong id="total">'+fmt(total)+'</strong> partidos · '+fmt(taken.length)+' con scouter · '+fmt(total-taken.length)+' sin scouter</div>'+
     list.html+
     '<details><summary>Más datos</summary><div class="grid stats">'+
@@ -545,10 +546,10 @@ function home(){
     if(f<1)requestAnimationFrame(count);
   }
   if(!reduced.matches)requestAnimationFrame(count);
-  dispose=drawMap(selected?z:'',prov,rows,ranking,choose,setProvince,(q,at)=>{filters={z,e:at.e,q,pr:at.pr||undefined};go('partidos')},focus==='*'?'':focus);
+  dispose=drawMap(selected?z:'',prov,rows,ranking,choose,setProvince,(q,at)=>{filters={z,e:at.e,q,pr:at.pr||undefined};go('partidos')},focus);
   if($('lost'))$('lost').onclick=()=>{filters={z,e:age,pr:noProvince};go('partidos')};
   if($('pickLeague'))$('pickLeague').onchange=e=>{focus=e.target.value;refresh(true)};
-  $('view').querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>{focus=focus===b.dataset.focus?'*':b.dataset.focus;refresh(true)});
+  $('view').querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>{focus=focus===b.dataset.focus?'':b.dataset.focus;refresh(true)});
   $('view').querySelectorAll('[data-find]').forEach(b=>b.onclick=()=>{filters={z,e:age,pr:filters.pr,q:b.dataset.find};go('partidos')});
 }
 const columns='Zona|Edad|Sexo|Competición|Grupo|Jornada|Fecha|Hora|Local|Visitante|Campo'.split('|');
@@ -1065,12 +1066,10 @@ function pendingRow(g,open,data){
 let focus='';
 function divisions(rows,z,age){
   const list=[...leaguesOf(rows,m=>assigned(m).length),...(z?pendingIn(z,age,x=>loadedLeagues().has(norm([x.z,x.e,x.s,x.c].join('|')))).filter(g=>myAges().includes(g.age)):[])].sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'es'));
-  // Con muchos partidos se empieza por la división más importante: todas a la vez no se entienden.
   const played=list.filter(g=>!g.pending);
-  if(focus!=='*'&&!list.some(g=>g.key===focus))focus='';
-  if(!focus&&z&&rows.length>60)focus=played[0].key;
+  if(!list.some(g=>g.key===focus))focus=''; // sin división elegida, el mapa enseña todas las categorías
   if(!list.length)return {html:'',pick:''};
-  const pick=!z||!played.length?'':'<label class="pickLeague">Ver en el mapa<select id="pickLeague"><option value="*">Todas las divisiones</option>'+[...groupBy(played,g=>g.age)].map(([e,own])=>'<optgroup label="'+e+'">'+own.map(g=>'<option value="'+esc(g.key)+'"'+(g.key===focus?' selected':'')+'>'+esc(g.name)+' ('+g.games.length+')</option>').join('')+'</optgroup>').join('')+'</select></label>';
+  const pick=!z||!played.length?'':'<label class="pickLeague">Ver en el mapa<select id="pickLeague"><option value="">Todas las divisiones</option>'+[...groupBy(played,g=>g.age)].map(([e,own])=>'<optgroup label="'+e+'">'+own.map(g=>'<option value="'+esc(g.key)+'"'+(g.key===focus?' selected':'')+'>'+esc(g.name)+' ('+g.games.length+')</option>').join('')+'</optgroup>').join('')+'</select></label>';
   return {pick,html:'<section id="divisions"><h3>Partidos por división</h3><p>'+(z?'Pulsa una división para verla sola en el mapa y abrir sus partidos.':'Pulsa una división para abrir sus partidos.')+'</p>'+
     list.map((g,i)=>{
       const open=g.key===focus,data='data-focus="'+esc(g.key)+'"',head=i&&list[i-1].age===g.age?'':'<h4 class="ageHead '+g.tone.split(' ')[0]+'">'+g.age+'</h4>';

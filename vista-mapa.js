@@ -32,8 +32,12 @@ function venues(rows){
     if(!groups.has(key))groups.set(key,{name,e:m.e,pr:m.pr,games:[]});
     groups.get(key).games.push(m);
   }
-  return [...groups.values()].map(b=>({...b,n:b.games.length,red:b.games.some(m=>assigned(m).length>0)}))
-    .sort((a,b)=>b.red-a.red||b.n-a.n||a.name.localeCompare(b.name));
+  const list=[...groups.values()].map(b=>({...b,n:b.games.length,red:b.games.some(m=>assigned(m).length>0),best:Math.min(...b.games.map(rank))}))
+    .sort((a,b)=>b.red-a.red||a.best-b.best||b.n-a.n||a.name.localeCompare(b.name));
+  // Por turnos (un juvenil, un cadete, un infantil…): así, si no caben todos, se ven todas las categorías.
+  const turns=new Map();
+  for(const b of list){const key=b.pr+'|'+b.e;b.turn=turns.get(key)||0;turns.set(key,b.turn+1)}
+  return list.sort((a,b)=>b.red-a.red||a.turn-b.turn);
 }
 // Reparte los puntos dentro de su provincia. Van por niveles: al acercar aparecen los que no cabían.
 function layout(region,items,least,label){
