@@ -109,6 +109,7 @@ function indexWeeks(){
     all[i]={...m,d:o.d,h:o.h||m.h,p:o.p||m.p,byHand:true};
     dated.set(m.id,all[i]);
   });
+  if(all.some(m=>m.pr===undefined)){const of=setProvinces(all);for(const m of all)m.pr=of(m)}
   weeks.clear();
   const z=myZones(),e=myAges();
   for(const m of all){
@@ -152,7 +153,9 @@ function periodWeeks(){
   return list;
 }
 const periodRows=()=>periodWeeks().flatMap(w=>weeks.get(w)||[]).filter(m=>span==='day'?m.d===at:span==='week'||m.d.startsWith(month));
-const inScope=m=>fits(m,'z')&&fits(m,'e');
+const inScope=m=>fits(m,'z')&&fits(m,'pr')&&fits(m,'e');
+const noProvince='Sin provincia segura';
+const provincesOf=z=>Object.keys(PROVINCIAS.contornos[z]||{}).sort((a,b)=>a.localeCompare(b,'es'));
 const whenText=()=>span==='month'?'este mes':span==='week'?'esta semana':at===localDate(new Date())?'hoy':'este día';
 function periodTitle(){
   const say=(d,o)=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',o),long={day:'numeric',month:'long'};
@@ -254,7 +257,7 @@ function render(){
   if(spot)$('week').querySelector(spot)?.focus({preventScroll:true});
   previous=pos;
 }
-const fields={z:'Zona',e:'Edad',s:'Sexo',c:'Competición',g:'Grupo',state:'Estado'};
+const fields={z:'Zona',pr:'Provincia',e:'Edad',s:'Sexo',c:'Competición',g:'Grupo',state:'Estado'};
 const states=['Libre','Asignado','Repetido','Visto'];
 function fits(m,k){
   const v=filters[k];
@@ -264,6 +267,7 @@ function fits(m,k){
     const a=assigned(m);
     return [!a.length,a.length>0,a.length>1,a.some(x=>x.seen)][states.indexOf(v)];
   }
+  if(k==='pr')return (m.pr||noProvince)===v;
   return String(m[k])===v;
 }
 function options(values,value){
@@ -278,29 +282,30 @@ function matches(){
   results();
 }
 function buildFilters(){
-  const keys=Object.keys(fields);
+  if(!provincesOf(filters.z).length)delete filters.pr;
+  const keys=Object.keys(fields).filter(k=>k!=='pr'||provincesOf(filters.z).length),tops=keys.indexOf('e')+1;
   let pool=weekly;
   const labels=keys.map(k=>{
-    const values=k==='z'?myZones():k==='state'?states:k==='e'?myAges():
+    const values=k==='z'?myZones():k==='pr'?[...provincesOf(filters.z),noProvince]:k==='state'?states:k==='e'?myAges():
       [...new Set(pool.map(m=>String(m[k])))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
     if(filters[k] && !values.includes(filters[k])) filters[k]='';
     pool=pool.filter(m=>fits(m,k));
-    const top=k==='z'||k==='e',list='<select id="filter-'+k+'"'+(top?' aria-label="'+fields[k]+'"':'')+'><option value="">'+(top?fields[k]+': todas':'Todo')+'</option>'+options(values,filters[k])+'</select>';
+    const top=keys.indexOf(k)<tops,list='<select id="filter-'+k+'"'+(top?' aria-label="'+fields[k]+'"':'')+'><option value="">'+(top?fields[k]+': todas':'Todo')+'</option>'+options(values,filters[k])+'</select>';
     return top?list:'<label>'+fields[k]+list+'</label>';
   });
-  $('scope').innerHTML=labels.slice(0,2).join('');
-  $('filters').innerHTML=labels.slice(2).join('');
+  $('scope').innerHTML=labels.slice(0,tops).join('');
+  $('filters').innerHTML=labels.slice(tops).join('');
   keys.forEach((key,i)=>$('filter-'+key).onchange=()=>{
     const el=$('filter-'+key);
     filters[keys[i]]=el.value;
     page=0;
-    if(i<2)render();else{buildFilters();results()}
+    if(i<tops)render();else{buildFilters();results()}
     $('filter-'+key).focus({preventScroll:true});
   });
 }
 function results(){
   $('clear').hidden=!Object.values(filters).some(Boolean);
-  $('active').textContent='Más filtros · '+Object.keys(fields).slice(2).filter(k=>filters[k]).length;
+  $('active').textContent='Más filtros · '+Object.keys(fields).slice(3).filter(k=>filters[k]).length;
   const q=norm(filters.q||'');
   const rows=weekly.filter(m=>Object.keys(fields).every(k=>fits(m,k)) && (!q||norm([m.l,m.v,m.p].join(' ')).includes(q)));
   rows.sort((a,b)=>a.d.localeCompare(b.d)||rank(a)-rank(b)||a.c.localeCompare(b.c,'es')||a.g.localeCompare(b.g,'es',{numeric:true})||(a.h||'99').localeCompare(b.h||'99'));
@@ -488,18 +493,20 @@ function agendaView(){
   $('view').append(section);
 }
 function scopeBar(z,age){
-  $('scope').innerHTML='<select id="zone" aria-label="Zona"><option value="">Zona: todas</option>'+options(myZones(),z)+'</select><select id="age" aria-label="Edad"><option value="">Edad: todas</option>'+options(myAges(),age)+'</select>';
+  $('scope').innerHTML='<select id="zone" aria-label="Zona"><option value="">Zona: todas</option>'+options(myZones(),z)+'</select>'+(provincesOf(z).length?'<select id="prov" aria-label="Provincia"><option value="">Provincia: todas</option>'+options([...provincesOf(z),noProvince],filters.pr)+'</select>':'')+'<select id="age" aria-label="Edad"><option value="">Edad: todas</option>'+options(myAges(),age)+'</select>';
   const choose=value=>{filters={z:value,e:age};render()};
   $('zone').onchange=e=>choose(e.target.value);
-  $('age').onchange=e=>{filters={z,e:e.target.value};render()};
+  if($('prov'))$('prov').onchange=e=>{filters={z,e:age,pr:e.target.value};render()};
+  $('age').onchange=e=>{filters={z,e:e.target.value,pr:filters.pr};render()};
   return choose;
 }
 function home(){
   const z=filters.z||'',age=filters.e||'';
   const selected=zones.includes(z);
-  const choose=scopeBar(z,age);
+  const choose=scopeBar(z,age),split=provincesOf(z).length,prov=split&&provincesOf(z).includes(filters.pr)?filters.pr:'';
+  const setProvince=p=>{filters={z,e:age,pr:p};render()};
   const rows=weekly.filter(inScope);
-  const total=rows.length;
+  const total=rows.length,lost=split?rows.filter(m=>!m.pr).length:0;
   const taken=rows.filter(m=>assigned(m).length);
   const ranking=myZones().map(name=>[name,rows.filter(m=>m.z===name).length]).sort((a,b)=>b[1]-a[1]);
   const days=Array(7).fill(0);
@@ -510,8 +517,8 @@ function home(){
   const panel=(name,body,i)=>'<section style="animation-delay:'+i*65+'ms"><h2>'+name+'</h2>'+body+'</section>';
   const list=divisions(rows,selected?z:'',age);
   $('view').innerHTML=
-    list.pick+'<div id="map"><canvas></canvas><div id="pins"></div><div id="tip" hidden></div>'+(selected?'<button id="back">Volver a España</button>':'')+'</div>'+
-    '<p class="legend mapKey">'+(selected?myAges().map(e=>'<span class="ramp '+tone({e,c:''})+'"><i class="t2"></i>'+e+'</span>').join('')+'<span class="taken">Techo rojo: ya va alguien</span>':'')+'<small>'+(selected?'Cada torre es un campo o club: más alta, más partidos. Púlsala para ver de qué división son. Su posición es orientativa.':'Elige una comunidad para ver sus campos y divisiones.')+'</small></p>'+
+    list.pick+'<div id="map"><canvas></canvas><div id="pins"></div><div id="tip" hidden></div>'+(selected?'<button id="back">Volver a '+(prov?esc(z):'España')+'</button>':'')+'</div>'+
+    '<p class="legend mapKey">'+(selected?myAges().map(e=>'<span class="ramp '+tone({e,c:''})+'"><i class="t2"></i>'+e+'</span>').join('')+'<span class="ring"><i></i>Aro rojo: ya va alguien</span>':'')+'<small>'+(selected?(split&&!prov?'Pulsa una provincia para acercarte. ':'')+'Cada punto es un campo o club: púlsalo para ver sus partidos. <b id="mapMore"></b> Dentro de '+(split?'cada provincia':'la comunidad')+' la posición es orientativa.'+(lost&&!filters.pr?' <button id="lost">'+fmt(lost)+(lost===1?' partido':' partidos')+' sin provincia segura</button>':''):'Elige una comunidad para ver sus '+'provincias y campos.')+'</small></p>'+
     '<div class="headline"><strong id="total">'+fmt(total)+'</strong> partidos · '+fmt(taken.length)+' con scouter · '+fmt(total-taken.length)+' sin scouter</div>'+
     list.html+
     '<details><summary>Más datos</summary><div class="grid stats">'+
@@ -529,7 +536,7 @@ function home(){
       const n=manual.filter(m=>m.z===z&&myAges().includes(m.e)).length;
       return [codes[zones.indexOf(z)]+' · '+z,'Automático',z==='Madrid'?'Automático':n?'Cargado a mano ('+n+')':'Falta cargar'];
     }))+'</details></details>';
-  if(selected) $('back').onclick=()=>choose('');
+  if(selected) $('back').onclick=()=>prov?setProvince(''):choose('');
   const number=$('total'), begin=performance.now();
   function count(t){
     if(!number.isConnected)return;
@@ -538,10 +545,11 @@ function home(){
     if(f<1)requestAnimationFrame(count);
   }
   if(!reduced.matches)requestAnimationFrame(count);
-  dispose=drawMap(selected?z:'',rows,ranking,choose,q=>{filters={z,e:age,q};go('partidos')},focus==='*'?'':focus);
+  dispose=drawMap(selected?z:'',prov,rows,ranking,choose,setProvince,(q,at)=>{filters={z,e:at.e,q,pr:at.pr||undefined};go('partidos')},focus==='*'?'':focus);
+  if($('lost'))$('lost').onclick=()=>{filters={z,e:age,pr:noProvince};go('partidos')};
   if($('pickLeague'))$('pickLeague').onchange=e=>{focus=e.target.value;refresh(true)};
   $('view').querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>{focus=focus===b.dataset.focus?'*':b.dataset.focus;refresh(true)});
-  $('view').querySelectorAll('[data-find]').forEach(b=>b.onclick=()=>{filters={z,e:age,q:b.dataset.find};go('partidos')});
+  $('view').querySelectorAll('[data-find]').forEach(b=>b.onclick=()=>{filters={z,e:age,pr:filters.pr,q:b.dataset.find};go('partidos')});
 }
 const columns='Zona|Edad|Sexo|Competición|Grupo|Jornada|Fecha|Hora|Local|Visitante|Campo'.split('|');
 function splitRow(line,sep){
@@ -925,7 +933,7 @@ function session(uid){
     $('privacy').textContent='Beta · Los comentarios los leen su autor, los responsables y quienes tengan permiso.';
     if(first)enter();
     else{
-      if(!myZones().includes(filters.z))filters.z='';
+      if(!myZones().includes(filters.z)){filters.z='';delete filters.pr}
       if(!myAges().includes(filters.e))filters.e='';
       resetCalendar();
       const mine=assignments.filter(x=>x.who===uid);

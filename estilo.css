@@ -443,7 +443,8 @@ article .directions{display:flex;width:max-content}
 .mapKey .ramp i.t2,.mapKey .ramp i.t2:first-child{width:16px;height:16px;border-radius:4px;margin-right:7px}
 #divisions{margin:22px 0}
 #tip{max-height:78%;overflow:auto;text-align:left}
-#tip .row{margin:0}
+#tip .row{margin:0;flex-wrap:nowrap}
+#tip .row button{flex:none}
 #tip .row button{width:40px;height:40px;padding:0;font-size:22px}
 #tip p{margin:8px 0;padding-top:8px;border-top:var(--line);font-size:15px}
 #tip p small{display:block;margin:4px 0 2px}
@@ -542,3 +543,16 @@ body:has(dialog[open]){overflow:hidden}
 @media(min-width:760px){
  .single .calHead,.single .calWeek{grid-template-columns:repeat(5,minmax(0,.8fr)) repeat(2,minmax(0,2fr))}
 }
+/* Nombre de cada campo sobre el mapa */
+#pins .place{position:absolute;white-space:nowrap;background:white;border:var(--line);border-radius:10px;padding:3px 8px;font-size:12px;font-weight:600;box-shadow:0 2px 6px #1113180d;max-width:210px;overflow:hidden;text-overflow:ellipsis}
+#pins .place[hidden]{display:none}
+/* Provincias en el mapa */
+#pins .prov{position:absolute;white-space:nowrap;background:white;border:var(--line);border-radius:12px;padding:0 9px;height:24px;min-height:0;line-height:22px;font-size:12px;font-weight:700;color:#111318;box-shadow:0 2px 6px #11131814;pointer-events:none}
+#pins .prov b{font-weight:500;color:#62656d}
+#pins .prov:focus-visible{outline:3px solid var(--blue)}
+@media(max-width:600px){#pins .prov{font-size:11px;padding:0 6px;height:22px;line-height:20px}}
+.legend .ring{display:inline-flex;align-items:center;background:none;padding:0;font-weight:700;color:#111318}
+.legend .ring i{width:9px;height:9px;border-radius:50%;background:#3a3f49;border:2px solid white;box-shadow:0 0 0 2.5px var(--red);margin:0 9px 0 4px}
+.mapKey .ramp i.t2,.mapKey .ramp i.t2:first-child{border-radius:50%;width:12px;height:12px}
+.mapKey small button{min-height:0;height:auto;padding:0;border:none;background:none;color:var(--red);font:inherit;font-weight:700;text-decoration:underline;box-shadow:none}
+#tip .row b small{display:block;font-weight:500;color:#62656d}
