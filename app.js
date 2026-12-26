@@ -141,7 +141,7 @@ function enter(){
   watchWeek();
   if(location.hash)render();else go(boss()?'direccion':'inicio');
 }
-const routes=['inicio','partidos','agenda','cargar','equipo','direccion','club'];
+const routes=['inicio','partidos','agenda','cargar','equipo','direccion','club','tareas'];
 const weekRoutes=['inicio','partidos','agenda','direccion'];
 const paths=['M3 10L12 3L21 10V21H15V14H9V21H3Z','M3 5H21V19H3ZM12 5V19M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0','M4 6H20V21H4ZM4 11H20M8 3V8M16 3V8','M4 16V21H20V16M12 16V3M6 9L12 3L18 9'];
 
@@ -246,7 +246,7 @@ function render(){
   if(can('cargar'))tabs.cargar='Cargar';
   if(can('equipo'))tabs.equipo='Equipo';
   const hash=location.hash.slice(1);
-  const route=Object.keys(tabs).includes(hash)?hash:hash==='club'&&clubReady()?hash:'inicio';
+  const route=Object.keys(tabs).includes(hash)?hash:hash==='club'&&clubReady()||hash==='tareas'?hash:'inicio';
   if(hash!==route)history.replaceState(null,'','#'+route);
   const pos=routes.indexOf(route);
   if(pos!==previous){
@@ -256,12 +256,12 @@ function render(){
 
   userBar();
   const fresher=news().length;
-  $('tabs').innerHTML=Object.entries(tabs).map(([k,v])=>'<a aria-label="'+v+(k==='agenda'&&fresher?' · '+fresher+(fresher===1?' novedad':' novedades'):'')+'" href="#'+k+'" '+((route==='club'?clubFrom:route)===k?'aria-current="page"':'')+'><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="'+paths[routes.indexOf(k)]+'"/></svg>'+(k==='agenda'&&fresher?'<i class="count">'+fresher+'</i>':'')+'<span>'+v+'</span></a>').join('');
+  $('tabs').innerHTML=Object.entries(tabs).map(([k,v])=>'<a aria-label="'+v+(k==='agenda'&&fresher?' · '+fresher+(fresher===1?' novedad':' novedades'):'')+'" href="#'+k+'" '+((route==='club'?clubFrom:route==='tareas'?'agenda':route)===k?'aria-current="page"':'')+'><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="'+paths[routes.indexOf(k)]+'"/></svg>'+(k==='agenda'&&fresher?'<i class="count">'+fresher+'</i>':'')+'<span>'+v+'</span></a>').join('');
   weekly=periodRows();
   if(!wantedWeeks().every(w=>loaded.includes(w)))watchWeek(); // la página de un club necesita toda la temporada
   const held=document.activeElement,spot=!held?.closest?.('#week')?'':held.id?'#'+held.id:held.dataset.span?'[data-span='+held.dataset.span+']':held.dataset.pick?'[data-pick="'+held.dataset.pick+'"]':'';
   if(route==='club')clubBar();else if(weekRoutes.includes(route))periodBar(route);else $('week').replaceChildren();
-  ({partidos:matches,agenda:agendaView,inicio:home,cargar:upload,equipo:team,direccion:direction,club:clubView})[route]();
+  ({partidos:matches,agenda:agendaView,inicio:home,cargar:upload,equipo:team,direccion:direction,club:clubView,tareas:taskView})[route]();
   if(spot)$('week').querySelector(spot)?.focus({preventScroll:true});
   previous=pos;
 }
@@ -459,7 +459,7 @@ function agendaView(){
   // Con muchas fechas a medida, solo las semanas en las que tienes partido
   const ownWeeks=span==='dates'?periodWeeks().filter((w,i,l)=>l.length<7||[...byDay.keys()].some(d=>monday(d)===w)):[];
   const card=m=>'<button class="game slim '+tone(m)+'" data-day="'+m.d+'">'+versus(m)+'<small>'+esc([m.h||'Sin hora',m.z].join(' · '))+(seen.has(m.id)?' · Visto ✓':'')+'</small></button>';
-  $('view').innerHTML='<h2>Mi agenda</h2>'+newsBox()+
+  $('view').innerHTML='<div class="row between"><h2>Mi agenda</h2><a class="toTasks" href="#tareas">'+icon(accountIcons.board)+'Mis tareas</a></div>'+newsBox()+
     calendarGrid(month,d=>{const list=span==='dates'&&!chosen.set.has(d)?[]:byDay.get(d)||[];return {count:list.length,hot:true,label:list.length+' partidos',html:list.map(card).join('')}},null,ownWeeks.length?ownWeeks:undefined)+'<h3 class="weekName">'+esc(periodTitle())+'</h3><div id="list"></div>';
   if($('understood'))$('understood').onclick=()=>{
     const k=known();
@@ -884,7 +884,7 @@ function clearScreen(){
   pending.clear();user=null;profile={};deferred=false;draft='';
   assignments=[];weekNotes=[];weekly=[];people=[];scouts=[];manual=[];lots=[];
   filters={};start=today();indexWeeks();ownRows=[];ownFull=[];hours=new Map();lotsReady=false;official=new Set();packs=[];tried.clear();clearTimeout(moveTimer);
-  resetCalendar();month='';picked='';span='week';at='';loaded=[];extra='';older=false;miniOpen=null;chosen=null;usual='week';resetDates();showClubs(false);clubId='';clubPick='';clubCache=clubShown=null;league='';region='';focus='';
+  clearTasks();resetCalendar();month='';picked='';span='week';at='';loaded=[];extra='';older=false;miniOpen=null;chosen=null;usual='week';resetDates();showClubs(false);clubId='';clubPick='';clubCache=clubShown=null;league='';region='';focus='';
   recent=null;opened='';newest=0;board='calendar';$('detail').replaceChildren();
   $('delivery')?.remove();
   $('question').onclose=null;
@@ -986,6 +986,7 @@ function session(uid){
     if(!boss()&&stopRecent){stopRecent();stopRecent=null;recent=null}
     if(!first)return;
     subscriptions.push(api.own(uid,rows=>{if(token===generation)receiveOwn(rows)},()=>{}));
+    watchTasks(uid,token);
     subscriptions.push(api.watch('horarios',rows=>{
       if(token!==generation)return;
       hours=new Map(rows.map(r=>[r.partido,r]));tried.clear();

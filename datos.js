@@ -90,6 +90,15 @@ async function iniciar(){
       if(hasNote) batch.delete(ref('notas',id));
       return batch.commit();
     },
+    // Tareas de cada persona. Si la tarjeta es un partido, el «Visto» se guarda a la vez.
+    tasks:(uid,fn,error)=>listen('tareas',[F.where('uid','==',uid)],fn,error),
+    saveTask(id,data,visto){
+      const batch=F.writeBatch(db);
+      batch.set(ref('tareas',id),data);
+      if(visto!==undefined)batch.update(ref('asignaciones',id),{visto});
+      return batch.commit();
+    },
+    dropTask:id=>F.deleteDoc(ref('tareas',id)),
     setTime:(m,data)=>F.setDoc(ref('horarios',encodeURIComponent(m.id)),{...data,partido:m.id,z:m.z,uid:auth.currentUser.uid,creado:F.serverTimestamp()}),
     clearTime:m=>F.deleteDoc(ref('horarios',encodeURIComponent(m.id))),
     async upload(rows){
@@ -112,7 +121,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=33';
+  script.src='app.js?v=34';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }

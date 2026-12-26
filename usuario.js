@@ -4,6 +4,7 @@ const accountIcons={
   photo:'M4 8h3.2L9 5.500h6L16.800 8H20v11H4zM12 16.200a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   bin:'M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7',
   agenda:'M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4',
+  board:'M4 4.5h4.500v15H4zM10 4.5h4.500v10H10zM16 4.5h4v6.500h-4z',
   key:'M8 15.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 11.500h8.500M17.500 11.500v3',
   out:'M14 4.500H5v15h9M10.500 12H20M16.500 8.500 20 12l-3.500 3.500'
 };
@@ -27,12 +28,14 @@ function userBar(){
       '<div class="choices">'+option('photo',accountIcons.photo,profile.foto?'Cambiar foto o logo':'Subir foto o logo')+
         (profile.foto?option('noPhoto',accountIcons.bin,'Quitar foto'):'')+
         option('toAgenda',accountIcons.agenda,'Mi agenda')+
+        option('toTasks',accountIcons.board,'Mis tareas')+
         option('newKey',accountIcons.key,'Cambiar contraseña')+
         option('exit',accountIcons.out,'Salir')+'</div>'+
       '<input type="file" id="photoFile" accept="image/*" aria-label="Foto o logo" hidden></div>';
   $('me').onclick=()=>showAccount($('account').hidden);
   $('exit').onclick=()=>leave('');
   $('toAgenda').onclick=()=>{showAccount(false);go('agenda')};
+  $('toTasks').onclick=()=>{showAccount(false);go('tareas')};
   $('photo').onclick=()=>$('photoFile').click();
   if($('noPhoto'))$('noPhoto').onclick=()=>savePhoto('');
   $('newKey').onclick=async()=>{

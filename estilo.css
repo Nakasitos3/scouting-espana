@@ -95,7 +95,8 @@ details details{background:var(--gray);box-shadow:none;border-radius:16px}
 header{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:center;gap:10px}
 header>.row{flex-wrap:nowrap;gap:12px}
 header small{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header{position:relative;z-index:45}
+header{position:relative;z-index:45;pointer-events:none} /* en pantalla ancha el menú queda debajo: la cabecera no debe quedarse sus clics */
+header>*{pointer-events:auto}
 #mark{flex:none}
 #identity{flex:none}
 #me{display:flex;align-items:center;gap:11px;min-height:48px;padding:5px 16px 5px 5px}
@@ -141,9 +142,16 @@ header{position:relative;z-index:45}
 .face{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--gray);color:var(--soft);font-size:12px;font-weight:700;letter-spacing:0;overflow:hidden}
 .face img{width:100%;height:100%;object-fit:cover}
 nav:not(:empty){position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;max-width:98vw;background:#17181d;border-radius:60px;padding:6px;z-index:40;box-shadow:0 10px 30px #11131838}
-nav a{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 15px;min-width:44px;text-decoration:none;color:#d6d8dd;border-radius:40px;font-size:14px;font-weight:500;white-space:nowrap;transition:background .25s,color .25s}
+nav a{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 15px;min-width:44px;text-decoration:none;color:#d6d8dd;border-radius:40px;font-size:14px;font-weight:500;white-space:nowrap;transition:background .25s,color .25s,box-shadow .25s,transform .25s var(--ease)}
 nav a[aria-current]{background:var(--red);color:white;font-weight:600}
-@media(hover:hover){nav a:not([aria-current]):hover{background:#ffffff1f;color:white}}
+nav svg{transition:transform .25s var(--ease)}
+@media(hover:hover){
+ nav a:hover{transform:translateY(-3px);color:white}
+ nav a:not([aria-current]):hover{background:#ffffff2e;box-shadow:inset 0 0 0 1px #ffffff2b,0 0 20px #ffffff2e}
+ nav a[aria-current]:hover{box-shadow:0 0 20px #e2231a99}
+ nav a:hover svg{transform:scale(1.1)}
+}
+nav a:active{transform:scale(.94);background:var(--red);color:white;transition-duration:.06s}
 nav .count{position:absolute;top:2px;left:calc(50% + 5px);min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--red);color:white;font:700 12px/19px Inter,Arial,sans-serif;text-align:center;box-shadow:0 0 0 2px #17181d}
 nav [aria-current] .count{background:white;color:var(--red);box-shadow:none}
 
@@ -677,3 +685,69 @@ body:has(dialog[open]){overflow:hidden}
 @media(min-width:1000px){.club{grid-template-columns:320px minmax(0,1fr)}.months{margin-inline:0;padding-inline:3px}}
 @media(max-width:999px){.squads section>div{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}}
 @media(max-width:600px){.foot{align-items:center;font-size:13.5px}.foot b{display:block}.clubHead .shield{width:68px;height:68px;border-radius:20px}.clubHead .crest{width:46px;height:46px}.clubHead h2{font-size:23px}#clubCal>.row .switch{display:flex;width:100%}#clubCal>.row .switch button{flex:1}}
+
+/* Mis tareas: columnas con tarjetas que se arrastran */
+.toTasks{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:40px;background:white;box-shadow:var(--rest);color:var(--text);font-weight:600;font-size:15px;text-decoration:none}
+.toTasks svg{color:var(--red)}
+.taskHead{margin-bottom:12px}
+.taskHead h2 small{display:inline;margin-left:6px;font-size:15px;font-weight:500;letter-spacing:0}
+#board{display:grid;grid-template-columns:repeat(4,minmax(162px,1fr));gap:0 10px;margin-inline:calc(-1 * var(--pad));padding:2px var(--pad) 10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+#board::-webkit-scrollbar{display:none}
+.stage{display:flex;align-items:center;gap:7px;min-height:44px;padding-left:8px;font-size:15px}
+.stage b{font-weight:600;white-space:nowrap}
+.stage .tally{display:inline-block;color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+.stage em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border-radius:20px;background:#fff1da;color:#7a4300;font-size:12px;font-weight:600;font-style:normal}
+.stage.over .tally{color:#8a4b00;font-weight:600}
+.stage button{margin-left:auto;padding:0;background:none;box-shadow:none;color:var(--soft);font-size:21px;font-weight:400}
+.cellTask{position:relative;display:flex;flex-direction:column;gap:8px;min-height:min(58vh,560px);padding:7px;border-radius:22px;background:#ebecf0;box-shadow:inset 0 0 0 1.5px transparent;transition:background .25s,box-shadow .25s}
+.cellTask.full{background:#f3ecdf}
+.cellTask.aim{background:#fbeae8;box-shadow:inset 0 0 0 1.5px #e2231a59}
+.cellTask.aim.full{background:#f8ead6;box-shadow:inset 0 0 0 1.5px #c98a2b80}
+.lanes .cellTask{min-height:76px;border-radius:18px}
+.lane{grid-column:1/-1;position:sticky;left:0;width:max-content;margin:16px 0 8px;padding-left:8px;font-size:15px}
+.lane:first-of-type{margin-top:4px}
+.lane small{display:inline;margin-left:4px;font-weight:500}
+.dot{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dot:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--tone,#a9adb6)}
+button.task{flex:none;display:flex;flex-direction:column;gap:7px;width:100%;padding:12px 13px 11px;border-radius:16px;background:white;color:var(--text);text-align:left;font-weight:500;font-size:13px;line-height:1.35;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:0 0 0 1px #1113180a,var(--rest)}
+.task img{pointer-events:none;-webkit-user-drag:none}
+.task>b{font-size:15px;font-weight:600;line-height:1.35;letter-spacing:-.01em}
+.taskTop,.taskFoot{display:flex;align-items:center;gap:4px 10px;color:var(--soft)}
+.taskTop{justify-content:space-between}
+.taskFoot{flex-wrap:wrap;min-height:26px;padding-right:32px;position:relative}
+.taskFoot>span:not(.face){display:inline-flex;align-items:center;gap:5px}
+.taskFoot svg{width:15px;height:15px}
+.taskFoot .late{color:#b9160e;font-weight:600}
+.taskFoot .face{position:absolute;right:0;bottom:0;width:26px;height:26px;font-size:10px}
+button.task.hole{background:#e2231a14;box-shadow:none}
+.full button.task.hole{background:#c98a2b2e}
+.hole>*{visibility:hidden}
+button.task.carried{position:fixed;left:0;top:0;z-index:60;margin:0;pointer-events:none;cursor:grabbing;transition:none;will-change:transform;box-shadow:0 0 0 1px #e2231a4d,0 18px 40px #11131833}
+.carryingTask,.carryingTask *{cursor:grabbing!important}
+.addTask{display:flex;align-items:center;gap:7px;padding:0 10px;background:none;box-shadow:none;color:var(--soft);font-weight:500;font-size:14px}
+.addTask span{font-size:19px}
+.taskHelp{max-width:70ch;font-size:14px}
+@media(hover:hover){
+ button.task:not(.hole):hover{color:var(--text);box-shadow:0 0 0 1px #11131826,var(--lift)}
+ .stage button:hover,.addTask:hover{box-shadow:none}
+ .toTasks:hover{box-shadow:var(--lift);color:var(--red)}
+}
+#task{width:min(420px,95vw)}
+#task h2{font-size:22px;margin:4px 44px 12px 0}
+#task textarea{border-radius:14px}
+#task .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#task label{display:block;margin-top:10px;font-size:14px}
+#task input[type=date]{min-height:48px;-webkit-appearance:none;appearance:none}
+#task .shutTask{position:absolute;right:14px;top:14px;padding:0;font-size:22px;font-weight:400}
+.taskButtons{margin-top:18px}
+.taskButtons button{flex:1;white-space:nowrap}
+@media(max-width:699px){
+ #board{grid-template-columns:repeat(4,min(74vw,300px));scroll-snap-type:x proximity;scroll-padding-inline:var(--pad)}
+ #board.carrying{scroll-snap-type:none}
+ .stage{scroll-snap-align:start}
+ .taskHead .switch{display:flex;width:100%}.taskHead .switch button{flex:1}
+}
+#task form>small{padding-right:48px}
+.taskButtons button{padding-inline:12px}
+.stage b,.stage .tally,.stage button{flex:none}
+@media(min-width:700px) and (max-width:1099px){.stage em{display:none}.stage button{min-width:36px}}
