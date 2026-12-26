@@ -350,7 +350,7 @@ function drawMap(zone,prov,rows,ranking,choose,pickProvince,open,focus){
     if(!hit)return;
     const {name,games}=hit.block;
     const list=[...games].sort((a,b)=>rank(a)-rank(b)||a.d.localeCompare(b.d)||(a.h||'99').localeCompare(b.h||'99'));
-    tip.innerHTML='<div class="row between"><b>'+esc(teamName(name))+'<small>'+esc(hit.block.e+(hit.block.pr?' · '+hit.block.pr:''))+'</small></b><button aria-label="Cerrar">×</button></div>'+(games[0].p?directions(games[0]):'')+'<div class="tipList">'+
+    tip.innerHTML='<div class="row between"><b>'+esc(teamName(name))+'<small>'+esc(hit.block.e+(hit.block.pr?' · '+hit.block.pr:''))+'</small></b><button aria-label="Cerrar">×</button></div>'+(unsure(games[0])?'<p class="tipField">'+fieldText(games[0])+'</p>':'')+directions(games[0])+'<div class="tipList">'+
       list.map(m=>'<p><span class="badge '+tone(m)+'">'+esc(leagueName(m.c,m.e))+'</span><small>'+esc(m.g)+' · '+esc(pretty(m.d))+' · '+esc(m.h||'Sin hora')+'</small>'+versus(m)+(assigned(m).length?' <em>Con scouter</em>':'')+'</p>').join('')+
       '</div><button class="primary">Ver en Partidos</button>';
     tip.querySelector('.primary').onclick=()=>open(name,hit.block);

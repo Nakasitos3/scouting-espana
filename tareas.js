@@ -239,7 +239,7 @@ function editTask(id,stage='pendiente'){
   const pick=(name,label,values,value)=>'<label>'+label+'<select name="'+name+'">'+values.map(([v,s])=>'<option value="'+v+'"'+(v===value?' selected':'')+'>'+s+'</option>').join('')+'</select></label>';
   box.setAttribute('aria-label',m?'Partido':id?'Editar tarea':'Tarea nueva');
   box.innerHTML='<form method="dialog"><button type="button" class="shutTask" aria-label="Cerrar">×</button>'+
-    (m?'<small>'+esc([m.z,m.e,m.c].join(' · '))+'</small><h2>'+versus(m)+'</h2><p>'+esc(pretty(m.d))+' · '+esc(m.h||'Hora por confirmar')+'<br>'+esc(venue(m))+'</p>'+directions(m)
+    (m?'<small>'+esc([m.z,m.e,m.c].join(' · '))+'</small><h2>'+versus(m)+'</h2><p>'+esc(pretty(m.d))+' · '+esc(m.h||'Hora por confirmar')+'<br>'+fieldText(m)+'</p>'+directions(m)
       :'<h2>'+(id?'Editar tarea':'Tarea nueva')+'</h2><label>Qué hay que hacer<textarea name="texto" rows="2" maxlength="140" required placeholder="Llamar al entrenador del infantil A">'+esc(t.texto)+'</textarea></label><div class="pair">'+
         pick('edad','Categoría',[['','Sin categoría'],...laneNames.slice(0,4).map(e=>[e,e])],t.edad)+'<label>Fecha<input type="date" name="fecha" value="'+esc(t.fecha)+'"></label></div>')+
     pick('columna','Columna',stages.map(s=>[s[0],s[1]]),now)+

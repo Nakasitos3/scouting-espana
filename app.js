@@ -29,7 +29,7 @@ const original = [];
 for(const source of Object.values(sources)){
   for(const [id,index,z,j,d,h,l,v,p] of source.partidos || []){
     const [e,s,c,g] = source.grupos[index];
-    original.push({id:String(id),z,e,s,c,g,j,d,h,l:source.equipos[l],v:source.equipos[v],p:(source.campos[p] || '').replace(/(\s*\(H[A-Z]?\))+$/,'')});
+    original.push({id:String(id),z,e,s,c,g,j,d,h,l:source.equipos[l],v:source.equipos[v],p:(source.campos[p] || '').replace(/(\s*\(H[A-Z]?\))+$/,''),u:(source.actualizado||'').slice(0,10)});
   }
 }
 
@@ -98,6 +98,8 @@ let ordered,previous=-1,dispose=()=>{},camera=null;
 let honor,dated=new Map(); // dated: esos partidos ya con su día y hora
 let hours=new Map(); // día, hora y campo puestos por el scouter
 const isHonor=m=>m.c==='División de Honor Juvenil'&&!m.id.startsWith('manual:');
+const stamped=r=>localDate(r.creado?.toDate?.()||new Date()); // día en que se guardó
+let homes=null; // campos habituales; se rehacen al cambiar los partidos
 function indexWeeks(){
   if(!honor){honor=new Map();original.forEach((m,i)=>{if(isHonor(m))honor.set(key(m),i)})}
   const extra=[];
@@ -106,17 +108,18 @@ function indexWeeks(){
   for(const m of manual){
     const i=m.c==='División de Honor Juvenil'?honor.get(key(m)):undefined;
     if(i===undefined)extra.push(m);
-    else all[i]={...original[i],d:m.d,h:m.h||original[i].h,p:original[i].p||m.p,dated:true};
+    else all[i]={...original[i],d:m.d,h:m.h||original[i].h,p:original[i].p||m.p,u:original[i].p?original[i].u:m.u,dated:true};
     if(i!==undefined)dated.set(all[i].id,all[i]);
   }
   all=all.concat(extra);
   if(hours.size)all.forEach((m,i)=>{
     const o=hours.get(m.id);
     if(!o)return;
-    all[i]={...m,d:o.d,h:o.h||m.h,p:o.p||m.p,byHand:true};
+    all[i]={...m,d:o.d,h:o.h||m.h,p:o.p||m.p,u:o.p?stamped(o):m.u,byHand:true};
     dated.set(m.id,all[i]);
   });
   if(all.some(m=>m.pr===undefined)){const of=setProvinces(all);for(const m of all)m.pr=of(m)}
+  homes=null;
   weeks.clear();
   const z=myZones(),e=myAges();
   for(const m of all){
@@ -366,7 +369,7 @@ document.addEventListener('click',e=>{
   document.querySelector('[data-look][aria-pressed=true]')?.focus({preventScroll:true});
 });
 const lineOf=(m,a)=>{
-  const league=m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()),place=m.z+' · '+venue(m);
+  const league=m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()),place=m.z+' · '+(m.p||!homeField(m)?venue(m):'Habitual: '+homeField(m));
   return '<button class="open" aria-expanded="false"><b class="'+(m.h?'':'tbc')+'">'+esc(m.h||'Sin hora')+'</b><span class="duo"><span>'+teamTag(m.l,m.z)+'</span><i>–</i><span>'+teamTag(m.v,m.z)+'</span></span><span class="badge" title="'+esc(league)+'">'+esc(league.replace(new RegExp('\\s+'+m.e+'(?=\\s|$)','i'),''))+'</span><span class="group">'+esc([m.g,'J'+m.j,...(m.s==='F'?['Fem.']:[])].join(' · '))+'</span><span class="place" title="'+esc(place)+'">'+esc(place)+'</span><span class="goers">'+(a.length>1?'<span class="warn">Repetido</span>':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' ✓':'')+'</span>').join('')+'</span></button><div></div>';
 };
 function draw(rows,agenda){
@@ -395,7 +398,7 @@ function draw(rows,agenda){
     const card=document.createElement('article'),line=inLines&&!agenda&&!unfolded.has(m.id);
     card.dataset.match=m.id;
     card.className=tone(m)+(line?' mline':'');
-    card.innerHTML=line?lineOf(m,a):'<div><b'+(m.h?'':' class="tbc"')+'>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+(agenda?esc(venue(m))+directions(m):fieldLink(m))+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p>'+(agenda?a.filter(x=>x.who===user&&x.notes).map(x=>'<p class="note mine">'+esc(x.notes)+'</p>').join(''):'')+'</div><div></div>';
+    card.innerHTML=line?lineOf(m,a):'<div><b'+(m.h?'':' class="tbc"')+'>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+(agenda?fieldText(m)+directions(m):fieldLink(m))+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p>'+(agenda?a.filter(x=>x.who===user&&x.notes).map(x=>'<p class="note mine">'+esc(x.notes)+'</p>').join(''):'')+'</div><div></div>';
     const controls=card.lastElementChild;
     if(line)card.firstElementChild.onclick=()=>fold(m.id,true);
     else if(timeable(m))card.children[1].append(timeForm(m));
@@ -465,7 +468,7 @@ function draw(rows,agenda){
         else commit();
       };
     }
-    if(line&&m.p)controls.insertAdjacentHTML('afterbegin','<a class="pinLink" title="Abrir el campo en Google Maps" aria-label="Abrir '+esc(m.p)+' en Google Maps" '+mapsLink(m)+'>'+pinIcon+'</a>');
+    if(line&&(m.p||homeField(m)))controls.insertAdjacentHTML('afterbegin','<a class="pinLink'+(m.p?'':' guess')+'" title="Abrir el campo'+(m.p?'':' habitual (sin confirmar)')+' en Google Maps" aria-label="Abrir '+esc(venue(m))+' en Google Maps" '+mapsLink(m)+'>'+pinIcon+checkTag(m)+'</a>');
     if(inLines&&!agenda&&!line){
       const shut=document.createElement('button');
       shut.className='fold';shut.textContent='Volver a línea';shut.onclick=()=>fold(m.id,false);
@@ -621,7 +624,7 @@ function key(m){
   return JSON.stringify([m.z,m.e,m.s,m.c,m.g,m.j,m.l,m.v].map(norm));
 }
 // Paquete: miles de partidos comprimidos en pocos documentos. Cada trozo es 'gz1:' + base64 de un JSON
-// {zonas, actualizado, ligas:[[z,e,s,c,g]], equipos, campos, partidos:[[liga,j,d,h,local,visitante,campo]]}.
+// {zonas, actualizado, leidos:[día en que se leyó cada liga], ligas:[[z,e,s,c,g]], equipos, campos, partidos:[[liga,j,d,h,local,visitante,campo]]}.
 const unpacked=new Map();
 async function unpack(text){
   if(unpacked.has(text))return unpacked.get(text);
@@ -629,7 +632,7 @@ async function unpack(text){
   const x=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   const rows=x.partidos.map(([k,j,d,h,l,v,p])=>{
     const [z,e,s,c,g]=x.ligas[k];
-    return {z,e,s,c,g,j:String(j),d,h,l:x.equipos[l],v:x.equipos[v],p:x.campos[p]||''};
+    return {z,e,s,c,g,j:String(j),d,h,l:x.equipos[l],v:x.equipos[v],p:x.campos[p]||'',u:(x.leidos?x.leidos[k]:x.actualizado)||''};
   });
   const logos=[];
   for(const [z,teams] of Object.entries(x.escudos?.z||{}))for(const [i,[b,file]] of Object.entries(teams)){
@@ -1040,7 +1043,7 @@ function session(uid){
       official=new Set(opened.flatMap(x=>x?.zonas||[]));
       zoneCrests.clear();
       for(const [z,name,url] of opened.flatMap(x=>x?.logos||[]))(zoneCrests.get(z)||zoneCrests.set(z,new Map()).get(z)).set(name,url);
-      const loose=rows.filter(r=>!isPack(r)).flatMap(r=>r.filas).filter(m=>m&&zones.includes(m.z)&&
+      const loose=rows.filter(r=>!isPack(r)).flatMap(r=>r.filas.map(m=>m&&{...m,u:stamped(r)})).filter(m=>m&&zones.includes(m.z)&&
         typeof m.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(m.d)&&shift(m.d,0)===m.d&&
         [...'eschgjlvp'].every(k=>typeof m[k]==='string'));
       const byKey=new Map();
@@ -1157,10 +1160,37 @@ const byId=new Map(original.map(m=>[m.id,m]));
 // La Liga Nacional Juvenil de fuera de Madrid se carga en Firebase desde ceroacero.es: se cita la fuente.
 const fromCeroacero=m=>m.dated||m.id.startsWith('manual:')&&m.c==='Liga Nacional Juvenil'&&!official.has(m.z);
 // En Cataluña el campo sale del calendario de la temporada: es el habitual del equipo local, no el confirmado.
-const venue=m=>!m.p?'Campo por confirmar':m.p+(m.z==='Cataluña'&&!m.byHand&&m.id.startsWith('manual:')?' (campo habitual)':'');
+// Sin campo publicado se propone el habitual del equipo local: donde juega al menos 6 de cada 10 partidos en casa con campo conocido.
+// Primero el propio equipo y, si no se sabe, su club. No se guarda en el partido: es solo una pista y siempre se avisa.
+const homeKeys=m=>[m.z+'|'+m.e+'|'+m.s+'|'+norm(m.l),m.z+'|'+norm(clubName(m.l))];
+function homeField(m){
+  if(m.p)return '';
+  if(!homes){
+    const names=new Map();
+    homes=new Map();
+    for(const x of all){
+      if(!x.p)continue;
+      const id=x.z+x.e+x.s+x.l;
+      if(!names.has(id))names.set(id,homeKeys(x));
+      for(const k of names.get(id)){
+        if(!homes.has(k))homes.set(k,new Map());
+        const v=homes.get(k);v.set(x.p,(v.get(x.p)||0)+1);
+      }
+    }
+  }
+  for(const k of homeKeys(m)){
+    const v=homes.get(k);
+    if(!v)continue;
+    let total=0,best='',n=0;
+    for(const [p,c] of v){total+=c;if(c>n){n=c;best=p}}
+    if(n/total>=.6)return best;
+  }
+  return '';
+}
+const venue=m=>!m.p?(homeField(m)?homeField(m)+' (campo habitual, sin confirmar)':'Campo por confirmar'):m.p+(m.z==='Cataluña'&&!m.byHand&&m.id.startsWith('manual:')?' (campo habitual)':'');
 // Las federaciones escriben el campo a su manera: se quita el tipo de césped y se completan las abreviaturas para que Google Maps lo encuentre.
 const mapsQuery=m=>{
-  let p=' '+m.p.replace(/\((?:h\.?\s*sint[eé]tica|c[eé]sped artificial|nat|art|b|f-?\s?\d+(?:\s*-\s*f-?\s?\d+)*)\)/gi,' ').replace(/h\.\s*sint[eé]tica/gi,' ').replace(/\bf(?:[uú]tbol)?-?\s?(?:7|8|11)\b/gi,' ').replace(/-?\s*\bH\.A\.(?=\s|$)/g,' ')+' ';
+  let p=' '+(m.p||homeField(m)).replace(/\((?:h\.?\s*sint[eé]tica|c[eé]sped artificial|nat|art|b|f-?\s?\d+(?:\s*-\s*f-?\s?\d+)*)\)/gi,' ').replace(/h\.\s*sint[eé]tica/gi,' ').replace(/\bf(?:[uú]tbol)?-?\s?(?:7|8|11)\b/gi,' ').replace(/-?\s*\bH\.A\.(?=\s|$)/g,' ')+' ';
   for(const [a,b] of [[/^\s*\d+\s+/,' '],[/\bC\.\s?M\.?(?=\s)/gi,'Campo Municipal '],[/\bE\.\s?M\.?(?=\s)/gi,'Estadio Municipal '],[/\bI\.\s?D\.?(?=\s)/gi,'Instalación Deportiva '],[/\bC\.\s?D\.\s?M\.?(?=\s)/gi,'Centro Deportivo Municipal '],[/\bCdad\.?\s?Dep\.?/gi,'Ciudad Deportiva '],[/\bcomp\.(?=\s)/gi,'Complejo '],[/\bpolid?\.(?=\s)/gi,'Polideportivo '],[/\b(?:mpal|munic?)\.?(?=\s)/gi,'Municipal '],[/\best\.(?=\s)/gi,'Estadio '],[/\bntra\.?\s?sra\.?/gi,'Nuestra Señora '],[/\bsta\.(?=\s)/gi,'Santa '],[/\bsto\.(?=\s)/gi,'Santo '],[/\(\s*\)/g,' '],[/(?:\s+campo)?\s+\d(?=\s*(?:$|\())/,' ']])p=p.replace(a,b);
   p=p.replace(/\s+/g,' ').replace(/^[\s,-]+|[\s,-]+$/g,'');
   const area=[...new Set([m.pr,({Murcia:'Región de Murcia','C. Valenciana':'Comunidad Valenciana'})[m.z]||m.z,'España'])].filter(Boolean).join(', ');
@@ -1168,9 +1198,13 @@ const mapsQuery=m=>{
 };
 const mapsLink=m=>'target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(mapsQuery(m))+'"';
 const pinIcon='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s-7-6.3-7-11.7a7 7 0 0 1 14 0c0 5.4-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.5"/></svg>';
-const directions=m=>m.p?'<a class="directions" '+mapsLink(m)+'>'+pinIcon+'Cómo llegar en Google Maps</a>':'';
+// «Revisar»: el campo no se ha actualizado en la semana del partido (los 6 días anteriores) o es solo el habitual. `u` es el día en que se leyó.
+const unsure=m=>m.d>=localDate(new Date())&&(m.p?venue(m)!==m.p||!(m.u>=shift(m.d,-6)):!!homeField(m));
+const checkTag=m=>unsure(m)?'<em class="check" title="El campo no está actualizado esta semana: confírmalo antes de ir">Revisar</em>':'';
+const fieldText=m=>esc(venue(m))+' '+checkTag(m);
+const directions=m=>m.p||homeField(m)?'<a class="directions" '+mapsLink(m)+'>'+pinIcon+(m.p?'Cómo llegar en Google Maps':'Campo habitual en Google Maps')+'</a>':'';
 // El nombre del campo, que al pulsarlo se abre en Google Maps.
-const fieldLink=m=>m.p?'<a class="field" title="Abrir en Google Maps" '+mapsLink(m)+'>'+pinIcon+'<span>'+esc(venue(m))+'<small>Ver en Google Maps</small></span></a>':esc(venue(m));
+const fieldLink=m=>m.p||homeField(m)?'<a class="field'+(m.p?'':' guess')+'" title="Abrir en Google Maps" '+mapsLink(m)+'>'+pinIcon+'<span>'+esc(m.p?venue(m):homeField(m))+' '+checkTag(m)+'<small>'+(m.p?'':'Campo habitual, sin confirmar · ')+'Ver en Google Maps</small></span></a>':esc(venue(m));
 const fresh=()=>{
   const d=['madrid','rfef'].map(k=>sources[k]?.actualizado).filter(Boolean).sort()[0];
   return d?new Date(d.slice(0,10)+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long'}):'';
@@ -1444,7 +1478,7 @@ function showMatch(){
   const going=id=>a.find(x=>x.who===id);
   const list=people.filter(p=>p.activo||going(p.docId)).sort((x,y)=>!!going(y.docId)-!!going(x.docId)||fitsHim(y)-fitsHim(x)||x.nombre.localeCompare(y.nombre,'es'));
   const down=$('detail').scrollTop;
-  $('detail').innerHTML='<button id="shut" aria-label="Cerrar">×</button><small>'+esc([m.z,m.e,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</small><h2>'+versus(m)+'</h2><p>'+esc(pretty(m.d))+' · '+esc(m.h||'Hora por confirmar')+'<br>'+esc(venue(m))+'<br>'+esc([m.c,m.g,'Jornada '+m.j].join(' · '))+'</p>'+directions(m)+'<h3>'+(!ready?'Cargando…':a.length?'Quién va':'Sin scouter. ¿Quién va?')+'</h3><div class="people">'+
+  $('detail').innerHTML='<button id="shut" aria-label="Cerrar">×</button><small>'+esc([m.z,m.e,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</small><h2>'+versus(m)+'</h2><p>'+esc(pretty(m.d))+' · '+esc(m.h||'Hora por confirmar')+'<br>'+fieldText(m)+'<br>'+esc([m.c,m.g,'Jornada '+m.j].join(' · '))+'</p>'+directions(m)+'<h3>'+(!ready?'Cargando…':a.length?'Quién va':'Sin scouter. ¿Quién va?')+'</h3><div class="people">'+
     (ready?list.map(p=>{
       const x=going(p.docId);
       return '<div class="person'+(x?' goes':'')+'">'+face(p.nombre,p.foto)+'<div><b>'+esc(p.nombre)+'</b>'+(p.docId===user?' (tú)':'')+(x?.seen?' <span class="seen">Visto</span>':'')+'<small>'+esc(fitsHim(p)?(p.zonas?.join(', ')||'Toda España'):'Fuera de sus zonas o edades')+'</small>'+(x?.notes?'<p class="note">'+esc(x.notes)+'</p>':'')+'</div><button class="'+(x?'':'primary')+'" data-person="'+esc(p.docId)+'">'+(x?'Quitar':'Asignar')+'</button></div>';
