@@ -63,6 +63,7 @@ async function iniciar(){
     own:(uid,fn,error)=>listen('asignaciones',[F.where('uid','==',uid)],fn,error),
     addPerson,
     edit:(id,data)=>F.updateDoc(staff(id),data),
+    photo:data=>F.updateDoc(staff(auth.currentUser.uid),{foto:data||F.deleteField()}),
     assign:(id,data)=>F.setDoc(ref('asignaciones',id),{...data,creado:F.serverTimestamp()}),
     recent:(fn,error)=>listen('asignaciones',[F.orderBy('creado','desc'),F.limit(12)],fn,error),
     // Partidos aplazados: pasa la asignación y su nota (si hay) a la semana nueva, las dos a la vez.
@@ -105,7 +106,7 @@ async function iniciar(){
     }
   };
   const script=document.createElement('script');
-  script.src='app.js?v=30';
+  script.src='app.js?v=31';
   script.onerror=()=>view.textContent='No se pudo abrir el calendario.';
   document.body.append(script);
 }

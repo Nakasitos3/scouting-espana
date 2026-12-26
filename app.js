@@ -58,7 +58,8 @@ const teamTag=(name,z)=>{ // el escudo no se separa de la primera palabra
 document.addEventListener('error',e=>{if(e.target.className==='crest')e.target.remove()},true);
 const personName=id=>people.find(p=>p.docId===id)?.nombre||'Sin ficha';
 // Piezas de diseño: círculo con iniciales, anillo de avance, barra de rayas por categoría y tarjeta por edad.
-const face=name=>'<span class="face" aria-hidden="true">'+esc((String(name).match(/\p{L}+/gu)||['?']).slice(0,2).map(w=>w[0]).join('').toUpperCase())+'</span>';
+const face=(name,photo)=>'<span class="face" aria-hidden="true">'+(photo?'<img src="'+esc(photo)+'" alt="">':esc((String(name).match(/\p{L}+/gu)||['?']).slice(0,2).map(w=>w[0]).join('').toUpperCase()))+'</span>';
+const avatar=id=>face(personName(id),people.find(p=>p.docId===id)?.foto);
 const gauge=(n,of)=>'<i class="gauge" style="--p:'+(of?Math.min(100,100*n/of):0)+'%"></i>';
 const ticks=rows=>rows.length?'<div class="ticks" aria-hidden="true">'+myAges().map(e=>[e,rows.filter(m=>m.e===e).length]).filter(x=>x[1]).map(([e,n])=>'<i class="'+tone({e,c:''})+'" style="flex-grow:'+n+'"></i>').join('')+'</div>':'';
 const ageCards=(list,row)=>'<div class="ageCards">'+[...groupBy(list,g=>g.age)].map(([e,own])=>'<section class="'+own[0].tone.split(' ')[0]+'"><h4 class="ageHead">'+e+'</h4>'+own.map(row).join('')+'</section>').join('')+'</div>';
@@ -264,8 +265,7 @@ function render(){
     if(!reduced.matches && $('view').animate) $('view').animate([{opacity:0,transform:'translateX('+Math.sign(pos-previous)*24+'px)'},{opacity:1,transform:'none'}],260);
   }
 
-  $('identity').innerHTML='<button id="exit">'+face(personName(user))+'<span>'+esc(personName(user))+'</span>Salir</button>';
-  $('exit').onclick=()=>leave('');
+  userBar();
   const fresher=news().length;
   $('tabs').innerHTML=Object.entries(tabs).map(([k,v])=>'<a aria-label="'+v+(k==='agenda'&&fresher?' · '+fresher+(fresher===1?' novedad':' novedades'):'')+'" href="#'+k+'" '+(route===k?'aria-current="page"':'')+'><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="'+paths[routes.indexOf(k)]+'"/></svg>'+(k==='agenda'&&fresher?'<i class="count">'+fresher+'</i>':'')+'<span>'+v+'</span></a>').join('');
   weekly=periodRows();
@@ -947,7 +947,15 @@ function session(uid){
     if(!p?.activo)return leave(noAccess);
     if(user&&p.temporal)return session(uid);
     if(p.temporal){if(!$('repeat'))access(true);return}
-    if(user&&JSON.stringify(profile)===JSON.stringify(p))return;
+    const bare=({foto,...rest})=>JSON.stringify(rest);
+    if(user&&bare(profile)===bare(p)){ // si solo cambia la foto no hace falta recargar nada
+      if(profile.foto!==p.foto){
+        profile.foto=p.foto;
+        people=people.map(x=>x.docId===uid?{...x,foto:p.foto}:x);
+        userBar();refresh();
+      }
+      return;
+    }
     const first=!user;
     profile=p;user=uid;people=[{...p,docId:uid}];scouts=[uid];
     indexWeeks();notice('');
@@ -1259,7 +1267,7 @@ function direction(){
       days.map(d=>'<b>'+d.name+'</b>').join('')+'</div>'+
       who.map(id=>{
         const mine=going.filter(m=>assigned(m).some(a=>a.who===id));
-        return '<div class="line"><h3>'+face(personName(id))+esc(personName(id))+'<small>'+mine.length+(mine.length===1?' partido':' partidos')+'</small></h3>'+
+        return '<div class="line"><h3>'+avatar(id)+esc(personName(id))+'<small>'+mine.length+(mine.length===1?' partido':' partidos')+'</small></h3>'+
           days.map(d=>{
             const list=mine.filter(d.has);
             return '<div class="'+(list.length?'':'none')+'"><b class="day">'+d.name+'</b>'+list.map(m=>chip(m,id)).join('')+'</div>';
@@ -1285,7 +1293,7 @@ function direction(){
     figure(covered.size,area.length,'Comunidades con scouter',covered.size,area.length)+figure(together.length,'','Partidos en los que coinciden',together.length,going.length)+'</div>'+
     '<div class="direction'+(cal?' wide':'')+'"><div><div class="switch" role="group" aria-label="Ver por"><button data-board="calendar" aria-pressed="'+cal+'">Calendario</button><button data-board="scouters" aria-pressed="'+(board==='scouters')+'">Scouters</button><button data-board="areas" aria-pressed="'+(board==='areas')+'">Comunidades</button></div>'+body+
     (lost?'<p class="warn">'+lost+(lost===1?' asignación apunta':' asignaciones apuntan')+' a un partido que ya no está en el calendario.</p>':'')+'</div>'+
-    '<aside><h3>Últimas elecciones</h3>'+(feed.map(r=>'<button class="event'+(last&&+r.at>last?' new':'')+'" data-open="'+esc(r.partido)+'" data-week="'+monday(r.m.d)+'">'+face(personName(r.uid))+'<small>'+ago(r.at)+'</small><b>'+esc(personName(r.uid))+'</b> va a '+versus(r.m)+'<small>'+esc(r.m.z)+' · '+esc(pretty(r.m.d))+'</small></button>').join('')||'<p>Aquí saldrá cada partido que elija un scouter.</p>')+'</aside></div>';
+    '<aside><h3>Últimas elecciones</h3>'+(feed.map(r=>'<button class="event'+(last&&+r.at>last?' new':'')+'" data-open="'+esc(r.partido)+'" data-week="'+monday(r.m.d)+'">'+avatar(r.uid)+'<small>'+ago(r.at)+'</small><b>'+esc(personName(r.uid))+'</b> va a '+versus(r.m)+'<small>'+esc(r.m.z)+' · '+esc(pretty(r.m.d))+'</small></button>').join('')||'<p>Aquí saldrá cada partido que elija un scouter.</p>')+'</aside></div>';
   $('excel').onclick=exportExcel;
   $('view').querySelectorAll('[data-board]').forEach(b=>b.onclick=()=>{
     board=b.dataset.board;
@@ -1389,7 +1397,7 @@ function showMatch(){
   $('detail').innerHTML='<button id="shut" aria-label="Cerrar">×</button><small>'+esc([m.z,m.e,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</small><h2>'+versus(m)+'</h2><p>'+esc(pretty(m.d))+' · '+esc(m.h||'Hora por confirmar')+'<br>'+esc(venue(m))+'<br>'+esc([m.c,m.g,'Jornada '+m.j].join(' · '))+'</p>'+directions(m)+'<h3>'+(!ready?'Cargando…':a.length?'Quién va':'Sin scouter. ¿Quién va?')+'</h3><div class="people">'+
     (ready?list.map(p=>{
       const x=going(p.docId);
-      return '<div class="person'+(x?' goes':'')+'">'+face(p.nombre)+'<div><b>'+esc(p.nombre)+'</b>'+(p.docId===user?' (tú)':'')+(x?.seen?' <span class="seen">Visto</span>':'')+'<small>'+esc(fitsHim(p)?(p.zonas?.join(', ')||'Toda España'):'Fuera de sus zonas o edades')+'</small>'+(x?.notes?'<p class="note">'+esc(x.notes)+'</p>':'')+'</div><button class="'+(x?'':'primary')+'" data-person="'+esc(p.docId)+'">'+(x?'Quitar':'Asignar')+'</button></div>';
+      return '<div class="person'+(x?' goes':'')+'">'+face(p.nombre,p.foto)+'<div><b>'+esc(p.nombre)+'</b>'+(p.docId===user?' (tú)':'')+(x?.seen?' <span class="seen">Visto</span>':'')+'<small>'+esc(fitsHim(p)?(p.zonas?.join(', ')||'Toda España'):'Fuera de sus zonas o edades')+'</small>'+(x?.notes?'<p class="note">'+esc(x.notes)+'</p>':'')+'</div><button class="'+(x?'':'primary')+'" data-person="'+esc(p.docId)+'">'+(x?'Quitar':'Asignar')+'</button></div>';
     }).join(''):'')+'</div>';
   $('detail').scrollTop=down;
   $('shut').onclick=()=>$('detail').close();
@@ -1418,7 +1426,7 @@ function team(){
     row.className='member';
     const chief=p.rol==='responsable',editable=boss()||(!chief&&p.docId!==user);
     const summary=chief?'Lo ve y lo hace todo':[p.zonas.join(', ')||'Toda España',p.edades?.join(', ')||'Todas las edades',...Object.keys(rights).filter(k=>allowed(p,k)).map(k=>rights[k])].join(' · ');
-    row.innerHTML=face(p.nombre)+'<b>'+esc(p.nombre)+'</b> · '+esc(p.rol)+(p.activo?'':' · Sin acceso')+'<p>'+esc(p.correo)+'<br>'+esc(summary)+'</p>'+
+    row.innerHTML=face(p.nombre,p.foto)+'<b>'+esc(p.nombre)+'</b> · '+esc(p.rol)+(p.activo?'':' · Sin acceso')+'<p>'+esc(p.correo)+'<br>'+esc(summary)+'</p>'+
       (editable?'<div class="row"><button>Editar</button>'+(p.docId===user?'':'<button>'+(p.activo?'Desactivar':'Activar')+'</button>')+'</div>':'');
     const [edit,toggle]=row.querySelectorAll('button');
     if(edit)edit.onclick=()=>editPerson(p);
