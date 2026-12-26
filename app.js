@@ -282,7 +282,7 @@ function options(values,value){
   return values.map(v=>'<option value="'+esc(v)+'" '+(value===v?'selected':'')+'>'+esc(({M:'Masculino',F:'Femenino'})[v]||v)+'</option>').join('');
 }
 function matches(){
-  $('view').innerHTML='<div class="finder"><input aria-label="Equipo o campo" placeholder="Buscar equipo o campo" type="search" id="search" value="'+esc(filters.q)+'"><details id="panel"><summary id="active"></summary><div class="grid" id="filters"></div></details></div><div class="row between"><span id="count"></span><button id="clear">Borrar filtros</button></div>'+legend('<small>Más intenso, más importante</small>')+'<div id="past"></div><div id="list"></div>';
+  $('view').innerHTML='<div class="finder"><input aria-label="Equipo o campo" placeholder="Buscar equipo o campo" type="search" id="search" value="'+esc(filters.q)+'"><details id="panel"><summary id="active"></summary><div class="grid" id="filters"></div></details></div><div class="row between"><span id="count"></span><span class="tools"><button id="clear">Borrar filtros</button>'+lookSwitch()+'</span></div>'+legend('<small>Más intenso, más importante</small>')+'<div id="past"></div><div id="list"></div>';
   $('clear').onclick=()=>{filters={};page=0;render()};
   let typing;
   $('search').oninput=e=>{filters.q=e.target.value;page=0;clearTimeout(typing);typing=setTimeout(()=>{if($('search')===e.target)results()},140)};
@@ -345,10 +345,41 @@ function timeForm(m){
   if(drop)drop.onclick=()=>write(api.clearTime(m),()=>notice('Hora y campo quitados.'));
   return box;
 }
+// Partidos en tarjetas o en líneas. Se recuerda en cada aparato.
+let inLines=false;
+try{inLines=localStorage.getItem('vista-partidos')==='lineas'}catch{}
+const unfolded=new Set(); // líneas abiertas como tarjeta
+const perPage=()=>inLines?200:60;
+const lookSwitch=()=>'<span class="switch look" role="group" aria-label="Ver partidos en">'+[['cards','Tarjetas','M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],['lines','Líneas','M4 6h16M4 12h16M4 18h16']].map(([k,name,d])=>
+  '<button data-look="'+k+'" aria-pressed="'+((k==='lines')===inLines)+'" aria-label="'+name+'" title="'+name+'"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg><span>'+name+'</span></button>').join('')+'</span>';
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-look]');
+  if(!b||(b.dataset.look==='lines')===inLines)return;
+  // Se sigue por el mismo partido que se estaba viendo.
+  const cards=[...document.querySelectorAll('#list article')],at=scrollY>200?cards.findIndex(c=>c.getBoundingClientRect().bottom>90):-1;
+  const id=cards[at]?.dataset.match,index=page*perPage()+Math.max(0,at);
+  inLines=!inLines;unfolded.clear();
+  try{localStorage.setItem('vista-partidos',inLines?'lineas':'tarjetas')}catch{}
+  page=Math.floor(index/perPage());
+  refresh(true);
+  if(id)document.querySelector('#list [data-match="'+CSS.escape(id)+'"]')?.scrollIntoView({block:'start'});
+  document.querySelector('[data-look][aria-pressed=true]')?.focus({preventScroll:true});
+});
+const lineOf=(m,a)=>{
+  const league=m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()),place=m.z+' · '+venue(m);
+  return '<button class="open" aria-expanded="false"><b class="'+(m.h?'':'tbc')+'">'+esc(m.h||'Sin hora')+'</b><span class="duo"><span>'+teamTag(m.l,m.z)+'</span><i>–</i><span>'+teamTag(m.v,m.z)+'</span></span><span class="badge" title="'+esc(league)+'">'+esc(league.replace(new RegExp('\\s+'+m.e+'(?=\\s|$)','i'),''))+'</span><span class="group">'+esc([m.g,'J'+m.j,...(m.s==='F'?['Fem.']:[])].join(' · '))+'</span><span class="place" title="'+esc(place)+'">'+esc(place)+'</span><span class="goers">'+(a.length>1?'<span class="warn">Repetido</span>':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' ✓':'')+'</span>').join('')+'</span></button><div></div>';
+};
 function draw(rows,agenda){
-  page=Math.max(0,Math.min(page,Math.ceil(rows.length/60)-1));
-  const slice=rows.slice(page*60,page*60+60);
+  const size=agenda?60:perPage();
+  page=Math.max(0,Math.min(page,Math.ceil(rows.length/size)-1));
+  const slice=rows.slice(page*size,page*size+size);
   const list=$('list');
+  list.classList.toggle('lines',inLines&&!agenda);
+  const fold=(id,open)=>{
+    unfolded[open?'add':'delete'](id);
+    const top=scrollY;draw(rows,agenda);scrollTo(scrollX,top);
+    list.querySelector('[data-match="'+CSS.escape(id)+'"] '+(open?'.fold':'.open'))?.focus({preventScroll:true});
+  };
   list.innerHTML=slice.length?'':agenda?(calRows.length?'<p>No tienes partidos '+whenText()+'. Toca un día con número para ver los tuyos.</p>':'<p>En Partidos, pulsa «Voy yo» para añadir un partido.</p>'):'<p>Cambia de fecha o borra los filtros para encontrar partidos.</p>';
   let day='',age='';
   for(const m of slice){
@@ -361,12 +392,13 @@ function draw(rows,agenda){
       list.insertAdjacentHTML('beforeend','<h3 class="ageHead '+tone(m).split(' ')[0]+'">'+esc(age)+'</h3>');
     }
     const a=assigned(m);
-    const card=document.createElement('article');
+    const card=document.createElement('article'),line=inLines&&!agenda&&!unfolded.has(m.id);
     card.dataset.match=m.id;
-    card.className=tone(m);
-    card.innerHTML='<div><b'+(m.h?'':' class="tbc"')+'>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(venue(m))+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p>'+(agenda?a.filter(x=>x.who===user&&x.notes).map(x=>'<p class="note mine">'+esc(x.notes)+'</p>').join(''):'')+'</div><div></div>';
+    card.className=tone(m)+(line?' mline':'');
+    card.innerHTML=line?lineOf(m,a):'<div><b'+(m.h?'':' class="tbc"')+'>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(venue(m))+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p>'+(agenda?a.filter(x=>x.who===user&&x.notes).map(x=>'<p class="note mine">'+esc(x.notes)+'</p>').join(''):'')+'</div><div></div>';
     const controls=card.lastElementChild;
-    if(timeable(m))card.children[1].append(timeForm(m));
+    if(line)card.firstElementChild.onclick=()=>fold(m.id,true);
+    else if(timeable(m))card.children[1].append(timeForm(m));
     if(agenda){
       for(const x of a.filter(x=>x.who===user)){
         const box=document.createElement('div');
@@ -378,7 +410,7 @@ function draw(rows,agenda){
       }
     }else{
 
-      const choices=scouts.filter(id=>id!==user);
+      const choices=line?[]:scouts.filter(id=>id!==user);
       controls.innerHTML='<button class="primary"></button>'+(can('asignar')&&choices.length?
         '<details data-key="'+esc(m.id)+'"><summary>Asignar a otra persona</summary><select aria-label="Asignar a">'+choices.map(i=>'<option value="'+esc(i)+'">'+esc(personName(i))+'</option>').join('')+'</select><button>Asignar</button></details>':'');
       const button=controls.querySelector('button'),select=controls.querySelector('select');
@@ -433,14 +465,19 @@ function draw(rows,agenda){
         else commit();
       };
     }
+    if(inLines&&!agenda&&!line){
+      const shut=document.createElement('button');
+      shut.className='fold';shut.textContent='Volver a línea';shut.onclick=()=>fold(m.id,false);
+      controls.append(shut);
+    }
     list.append(card);
   }
-  if(rows.length>60){
+  if(rows.length>size){
     const pager=document.createElement('p');
     pager.className='row';
-    pager.innerHTML='<button>Anterior</button> Página '+(page+1)+' de '+Math.ceil(rows.length/60)+' <button>Siguiente</button>';
+    pager.innerHTML='<button>Anterior</button> Página '+(page+1)+' de '+Math.ceil(rows.length/size)+' <button>Siguiente</button>';
     pager.firstChild.disabled=!page;
-    pager.lastChild.disabled=(page+1)*60>=rows.length;
+    pager.lastChild.disabled=(page+1)*size>=rows.length;
     const move=n=>{page+=n;draw(rows,agenda);list.scrollIntoView()};
     pager.firstChild.onclick=()=>move(-1);
     pager.lastChild.onclick=()=>move(1);

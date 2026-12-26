@@ -257,7 +257,7 @@ function clubView(){
     groups.map(([e,own])=>'<section><button class="squadAge '+own[0].tone.split(' ')[0]+'" data-squad="'+e+'" aria-pressed="'+(clubPick===e)+'"><b>'+e+'</b><small>'+bornIn(e)+'</small></button><div>'+own.map(shield).join('')+'</div></section>').join('')+'</div>'+
     '<div id="clubCal"><div class="row between"><h3>'+esc(title)+'<small>'+fmt(rows.length)+(rows.length===1?' partido':' partidos')+' en la temporada</small></h3><div class="switch" role="group" aria-label="Ver como"><button data-tab="calendar" aria-pressed="'+cal+'">Calendario</button><button data-tab="list" aria-pressed="'+!cal+'">Lista entera</button></div></div>'+
     (cal?'<div class="months" role="group" aria-label="Mes">'+[...months].map(([k,l])=>'<button data-month="'+k+'" aria-pressed="'+(k===clubMonth)+'">'+esc(monthName(k).split(' ')[0].slice(0,3))+'<small>'+l.length+'</small></button>').join('')+'</div>'+calendarGrid(clubMonth,cell):'')+
-    '<div id="past"></div><div id="list"></div></div></div>';
+    '<div class="row between lookRow"><div id="past"></div>'+lookSwitch()+'</div><div id="list"></div></div></div>';
   const before=list.filter(m=>m.d<now).length,hide=!clubPast&&before&&before<list.length;
   if(hide){
     $('past').innerHTML='<button id="older">Ver también '+(before===1?'1 partido anterior':fmt(before)+' partidos anteriores')+' a hoy</button>';
@@ -267,7 +267,7 @@ function clubView(){
   const jump=(day,id)=>{
     if(day<now&&hide){clubPast=true;page=0;refresh(true)}
     const at=(clubPast?list:list.slice(hide?before:0)).findIndex(m=>id?m.id===id:m.d===day);
-    if(at>=0&&Math.floor(at/60)!==page){page=Math.floor(at/60);refresh(true)}
+    if(at>=0&&Math.floor(at/perPage())!==page){page=Math.floor(at/perPage());refresh(true)}
     const el=id?$('list').querySelector('[data-match="'+CSS.escape(id)+'"]'):$('list').querySelector('[data-date="'+day+'"]');
     el?.scrollIntoView({block:'center',behavior:reduced.matches?'auto':'smooth'});
     if(id&&el){el.classList.add('found');setTimeout(()=>el.classList.remove('found'),1600)}
