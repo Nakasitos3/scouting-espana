@@ -395,7 +395,7 @@ function draw(rows,agenda){
     const card=document.createElement('article'),line=inLines&&!agenda&&!unfolded.has(m.id);
     card.dataset.match=m.id;
     card.className=tone(m)+(line?' mline':'');
-    card.innerHTML=line?lineOf(m,a):'<div><b'+(m.h?'':' class="tbc"')+'>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+esc(venue(m))+(agenda?directions(m):'')+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p>'+(agenda?a.filter(x=>x.who===user&&x.notes).map(x=>'<p class="note mine">'+esc(x.notes)+'</p>').join(''):'')+'</div><div></div>';
+    card.innerHTML=line?lineOf(m,a):'<div><b'+(m.h?'':' class="tbc"')+'>'+esc(m.h||'Hora por confirmar')+'</b><br>'+esc(m.z)+'</div><div><h3>'+versus(m)+'</h3><p class="league"><span class="badge">'+esc(m.c+(norm(m.c).includes(norm(m.e))?'':' '+m.e.toLowerCase()))+'</span> '+esc([m.g,'Jornada '+m.j,m.s==='F'?'Femenino':'Masculino'].join(' · '))+'</p>'+(agenda?esc(venue(m))+directions(m):fieldLink(m))+'<p>'+(a.length>1?'<span class="warn">Repetido</span> ':'')+a.map(x=>'<span class="'+(x.seen?'seen':'tag')+'">'+esc(personName(x.who))+(x.seen?' · Visto':'')+'</span>').join(', ')+(!a.length&&can('verAsignaciones')?'Sin scouter':'')+'</p>'+(agenda?a.filter(x=>x.who===user&&x.notes).map(x=>'<p class="note mine">'+esc(x.notes)+'</p>').join(''):'')+'</div><div></div>';
     const controls=card.lastElementChild;
     if(line)card.firstElementChild.onclick=()=>fold(m.id,true);
     else if(timeable(m))card.children[1].append(timeForm(m));
@@ -465,6 +465,7 @@ function draw(rows,agenda){
         else commit();
       };
     }
+    if(line&&m.p)controls.insertAdjacentHTML('afterbegin','<a class="pinLink" title="Abrir el campo en Google Maps" aria-label="Abrir '+esc(m.p)+' en Google Maps" '+mapsLink(m)+'>'+pinIcon+'</a>');
     if(inLines&&!agenda&&!line){
       const shut=document.createElement('button');
       shut.className='fold';shut.textContent='Volver a línea';shut.onclick=()=>fold(m.id,false);
@@ -1157,7 +1158,19 @@ const byId=new Map(original.map(m=>[m.id,m]));
 const fromCeroacero=m=>m.dated||m.id.startsWith('manual:')&&m.c==='Liga Nacional Juvenil'&&!official.has(m.z);
 // En Cataluña el campo sale del calendario de la temporada: es el habitual del equipo local, no el confirmado.
 const venue=m=>!m.p?'Campo por confirmar':m.p+(m.z==='Cataluña'&&!m.byHand&&m.id.startsWith('manual:')?' (campo habitual)':'');
-const directions=m=>m.p?'<a class="directions" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Campo de fútbol '+m.p+', '+m.z)+'">Cómo llegar</a>':'';
+// Las federaciones escriben el campo a su manera: se quita el tipo de césped y se completan las abreviaturas para que Google Maps lo encuentre.
+const mapsQuery=m=>{
+  let p=' '+m.p.replace(/\((?:h\.?\s*sint[eé]tica|c[eé]sped artificial|nat|art|b|f-?\s?\d+(?:\s*-\s*f-?\s?\d+)*)\)/gi,' ').replace(/h\.\s*sint[eé]tica/gi,' ').replace(/\bf(?:[uú]tbol)?-?\s?(?:7|8|11)\b/gi,' ').replace(/-?\s*\bH\.A\.(?=\s|$)/g,' ')+' ';
+  for(const [a,b] of [[/^\s*\d+\s+/,' '],[/\bC\.\s?M\.?(?=\s)/gi,'Campo Municipal '],[/\bE\.\s?M\.?(?=\s)/gi,'Estadio Municipal '],[/\bI\.\s?D\.?(?=\s)/gi,'Instalación Deportiva '],[/\bC\.\s?D\.\s?M\.?(?=\s)/gi,'Centro Deportivo Municipal '],[/\bCdad\.?\s?Dep\.?/gi,'Ciudad Deportiva '],[/\bcomp\.(?=\s)/gi,'Complejo '],[/\bpolid?\.(?=\s)/gi,'Polideportivo '],[/\b(?:mpal|munic?)\.?(?=\s)/gi,'Municipal '],[/\best\.(?=\s)/gi,'Estadio '],[/\bntra\.?\s?sra\.?/gi,'Nuestra Señora '],[/\bsta\.(?=\s)/gi,'Santa '],[/\bsto\.(?=\s)/gi,'Santo '],[/\(\s*\)/g,' '],[/(?:\s+campo)?\s+\d(?=\s*(?:$|\())/,' ']])p=p.replace(a,b);
+  p=p.replace(/\s+/g,' ').replace(/^[\s,-]+|[\s,-]+$/g,'');
+  const area=[...new Set([m.pr,({Murcia:'Región de Murcia','C. Valenciana':'Comunidad Valenciana'})[m.z]||m.z,'España'])].filter(Boolean).join(', ');
+  return (/campo|camp\b|estadi|polideport|complejo|instalaci|deport/i.test(p)?'':'Campo de fútbol ')+p+', '+area;
+};
+const mapsLink=m=>'target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(mapsQuery(m))+'"';
+const pinIcon='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s-7-6.3-7-11.7a7 7 0 0 1 14 0c0 5.4-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.5"/></svg>';
+const directions=m=>m.p?'<a class="directions" '+mapsLink(m)+'>'+pinIcon+'Cómo llegar en Google Maps</a>':'';
+// El nombre del campo, que al pulsarlo se abre en Google Maps.
+const fieldLink=m=>m.p?'<a class="field" title="Abrir en Google Maps" '+mapsLink(m)+'>'+pinIcon+'<span>'+esc(venue(m))+'<small>Ver en Google Maps</small></span></a>':esc(venue(m));
 const fresh=()=>{
   const d=['madrid','rfef'].map(k=>sources[k]?.actualizado).filter(Boolean).sort()[0];
   return d?new Date(d.slice(0,10)+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long'}):'';

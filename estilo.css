@@ -442,7 +442,7 @@ article details textarea{background:white}
 .note{white-space:pre-wrap}
 .note.mine{background:var(--gray);border-radius:14px;padding:12px 14px;color:var(--text);max-width:62ch}
 article .count{text-align:right;font-variant-numeric:tabular-nums}
-.directions{display:flex;align-items:center;width:max-content;max-width:100%;min-height:44px;padding:0 18px;margin:10px 0;border-radius:40px;background:var(--gray);color:var(--blue);font-weight:600;font-size:15px;text-decoration:none}
+.directions{display:flex;align-items:center;gap:8px;width:max-content;max-width:100%;min-height:44px;padding:0 18px;margin:10px 0;border-radius:40px;background:var(--gray);color:var(--blue);font-weight:600;font-size:15px;text-decoration:none}
 .crest{width:1.35em;height:1.35em;object-fit:contain;display:inline-block;vertical-align:-.3em;margin-right:.35em}
 .team{white-space:nowrap}
 .timeForm>div{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
@@ -658,6 +658,9 @@ body:has(dialog[open]){overflow:hidden}
 
 /* Partidos en líneas */
 article .fold{margin-top:8px}
+.field{display:inline-flex;align-items:center;gap:9px;max-width:100%;min-height:44px;color:var(--text);text-decoration:none}
+.field svg{color:var(--red)}
+.field small{display:block;font-size:12.5px;color:var(--red);font-weight:600}
 .tools{display:flex;align-items:center;gap:10px;flex:none}
 .look button{display:inline-flex;align-items:center;gap:7px;padding:0 15px}
 .lookRow{margin-bottom:12px}
@@ -682,12 +685,17 @@ article.mline .open{flex:1;min-width:0;display:grid;grid-template-columns:50px m
 .mline .badge{justify-self:start;max-width:100%;margin:0;font-size:12.5px;padding:2px 10px}
 .mline .goers{display:flex;gap:4px}
 .mline .goers>*{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;padding:2px 9px}
-article.mline>div:last-child{flex:none}
+article.mline>div:last-child{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:4px;width:136px}
+article.mline>div:last-child>*{flex:none}
+article.mline .pinLink{display:grid;place-items:center;width:40px;min-height:44px;border-radius:20px;color:var(--red)}
 .mline .goers>*{line-height:1.4}
 article.mline .primary{width:92px;min-height:44px;padding:0 10px;font-size:13px;background:none;color:var(--red)}
 @media(hover:hover) and (pointer:fine){
  article.mline .open{min-height:38px}
  article.mline .primary{min-height:30px;background:#fdeae9}
+ article.mline .pinLink{min-height:30px;transition:background .25s}
+ article.mline .pinLink:hover{background:#fdeae9}
+ .field:hover span{text-decoration:underline;text-underline-offset:3px}
  article.mline .primary.off{background:var(--gray);color:var(--text)}
  article.mline:hover{background:#f7f7f9;box-shadow:inset 0 -1px #eeeff2}
  article.mline .primary:hover{background:var(--red);color:white}
@@ -711,6 +719,9 @@ article.mline .primary{width:92px;min-height:44px;padding:0 10px;font-size:13px;
  .mline .place{font-size:12px}
  .mline .goers{grid-column:2/4}
  .mline .goers:empty{display:none}
+ article.mline>div:last-child{flex-direction:column;width:66px;gap:0}
+ article.mline .pinLink{width:66px;min-height:38px}
+ article.mline .pinLink+.primary{min-height:38px}
  article.mline .primary{width:66px;padding:0 2px;font-size:12.5px;line-height:1.2}
  .look button{padding:0 13px}
  .look button span{display:none}
